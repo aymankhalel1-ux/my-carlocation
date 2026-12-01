@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>أين سيارتي؟ — My Car Location</title>
+  <meta name="description" content="تطبيق ويب تقدمي احترافي لحفظ مكان ركن سيارتك والعودة إليها بسهولة وحفظ الأماكن المفضلة." />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="أين سيارتي؟" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <!-- Arabic Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --navy: #0f172a;
+      --navy-2: #1e293b;
+      --primary: #1d4ed8;
+      --primary-light: #2563eb;
+      --primary-soft: rgba(37, 99, 235, 0.12);
+      --accent: #0ea5e9;
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.15);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --radius: 18px;
+      --nav-height: 70px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --navy: #020617;
+      --navy-2: #0f172a;
+      --primary: #3b82f6;
+      --primary-light: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.18);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.25);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.14);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      opacity: 0.8;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Banners */
+    .status-banner {
+      display: none;
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    .status-banner.offline {
+      background: #b45309;
+      color: #fff;
+    }
+    .status-banner.show { display: block; }
+
+    /* Main Container */
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px 14px calc(var(--nav-height) + 26px);
+    }
+
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 800;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Hero Action Buttons */
+    .hero-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      font-family: inherit;
+      border: none;
+      border-radius: 15px;
+      padding: 14px 18px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+      text-decoration: none;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-hero-save {
+      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+      color: #ffffff;
+      padding: 18px 20px;
+      font-size: 1.12rem;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-hero-return {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 17px 20px;
+      font-size: 1.08rem;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+    }
+
+    [data-theme="dark"] .btn-hero-return {
+      background: linear-gradient(135deg, #1e293b 0%, #1e3a8a 100%);
+      border: 1px solid #334155;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-waze { background: #33ccff; color: #0f172a; }
+    .btn-outline {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); }
+    .btn-sm { padding: 8px 12px; font-size: 0.84rem; border-radius: 11px; }
+    .btn-block { width: 100%; }
+
+    /* Badges & Chips */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-blue { background: var(--primary-soft); color: var(--primary-light); }
+    .badge-green { background: var(--success-soft); color: var(--success); }
+    .badge-amber { background: var(--warning-soft); color: var(--warning); }
+    .badge-red { background: var(--danger-soft); color: var(--danger); }
+
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .chip {
+      font-family: inherit;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    /* Map containers */
+    .map-box {
+      width: 100%;
+      height: 230px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      position: relative;
+      z-index: 1;
+    }
+    .map-box.tall { height: 270px; }
+
+    /* Parking Info Grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .info-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 12px;
+    }
+
+    .info-pill-label {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .info-pill-val {
+      font-size: 0.96rem;
+      font-weight: 800;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    /* Form Controls */
+    .form-group { margin-bottom: 13px; }
+    .form-label {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .form-control {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 11px 13px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .form-control:focus { border-color: var(--primary); }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Photo Preview */
+    .photo-preview-wrap {
+      position: relative;
+      margin-top: 10px;
+      display: none;
+    }
+    .photo-preview-wrap.show { display: block; }
+    .photo-preview {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    /* Lists (Favorites & History) */
+    .item-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .item-title {
+      font-weight: 800;
+      font-size: 0.98rem;
+      margin: 0 0 3px;
+    }
+
+    .item-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .item-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 10px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 26px 14px;
+      color: var(--text-muted);
+    }
+    .empty-state-icon { font-size: 2.5rem; margin-bottom: 8px; }
+
+    /* Distance Hero Box */
+    .distance-hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .distance-val { font-size: 1.5rem; font-weight: 800; }
+    .distance-lbl { font-size: 0.78rem; opacity: 0.85; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 1000;
+      box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    .nav-btn {
+      font-family: inherit;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-btn .nav-ico { font-size: 1.3rem; line-height: 1; }
+    .nav-btn.active { color: var(--primary); }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: calc(74px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 11px 18px;
+      border-radius: 14px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      z-index: 3000;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      max-width: 92vw;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      z-index: 2500;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+    }
+
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: 13px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      line-height: 1.6;
+    }
+    .alert-warning { background: var(--warning-soft); color: #b45309; }
+    [data-theme="dark"] .alert-warning { color: #fbbf24; }
+    .alert-info { background: var(--primary-soft); color: var(--primary-light); }
+    .alert-danger { background: var(--danger-soft); color: var(--danger); }
+
+    .timer-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--primary-soft);
+      color: var(--primary-light);
+      padding: 10px 14px;
+      border-radius: 13px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon">🚗</div>
+      <div>
+        <div class="brand-title">أين سيارتي؟</div>
+        <div class="brand-sub">My Car Location</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="installHeaderBtn" title="تثبيت التطبيق" style="display:none;">📲</button>
+      <button class="icon-btn" id="themeToggleBtn" title="تبديل الوضع الليلي والنهاري">🌙</button>
+    </div>
+  </header>
+
+  <!-- Offline Status Banner -->
+  <div id="offlineBanner" class="status-banner offline">
+    📡 أنت تعمل الآن دون إنترنت — بياناتك المحفوظة متاحة محليًا، وقد لا تظهر صور الخريطة حتى يعود الاتصال.
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Main Views -->
+  <main class="container">
+
+    <!-- ==================== VIEW 1: HOME ==================== -->
+    <section id="view-home" class="view active">
+
+      <!-- Smart Arrival Reminder Banner (shown when moved > 200m from last spot) -->
+      <div id="smartArrivalBanner" class="alert-box alert-info" style="display:none;">
+        <div>💡 يبدو أنك وصلت إلى مكان جديد! هل تريد حفظ مكان سيارتك الآن؟</div>
+        <div style="margin-top:8px; display:flex; gap:8px;">
+          <button class="btn btn-primary btn-sm" onclick="openSaveCarView()">📍 احفظ الآن</button>
+          <button class="btn btn-outline btn-sm" onclick="dismissArrivalBanner()">لاحقًا</button>
+        </div>
+      </div>
+
+      <!-- Active Parking Timer -->
+      <div id="activeTimerBanner" class="timer-pill" style="display:none;">
+        <span>⏱️ تذكير الركن: <span id="timerCountdown">--:--</span></span>
+        <button class="btn btn-danger btn-sm" onclick="cancelParkingTimer()">إلغاء</button>
+      </div>
+
+      <!-- Main Hero Buttons -->
+      <div class="hero-actions">
+        <button class="btn btn-hero-save" onclick="openSaveCarView()">
+          📍 احفظ مكان سيارتي
+        </button>
+        <button class="btn btn-hero-return" id="homeReturnBtn" onclick="openReturnCarView()">
+          🚗 ارجع إلى سيارتي
+        </button>
+      </div>
+
+      <!-- Last Saved Car Card -->
+      <div class="card" id="lastCarCard">
+        <div class="card-header">
+          <h2 class="card-title">🚘 آخر موقع محفوظ للسيارة</h2>
+          <span id="homeDistanceBadge" class="badge badge-blue" style="display:none;">--</span>
+        </div>
+        <div id="lastCarContent">
+          <div class="alert-box alert-warning">
+            ⚠️ لا يوجد موقع محفوظ للسيارة حاليًا. اضغط على «📍 احفظ مكان سيارتي» عند الركن لتسجيل موقعها فورًا.
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Favorites Preview -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">⭐ الأماكن المفضلة</h2>
+          <button class="btn btn-outline btn-sm" onclick="switchView('favorites')">عرض الكل</button>
+        </div>
+        <div id="homeFavoritesPreview"></div>
+      </div>
+
+      <!-- Quick Recent History Preview -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🕒 أحدث المواقف</h2>
+          <button class="btn btn-outline btn-sm" onclick="switchView('history')">السجل الكامل</button>
+        </div>
+        <div id="homeHistoryPreview"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: SAVE CAR ==================== -->
+    <section id="view-save" class="view">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">📍 حفظ مكان سيارتي</h2>
+          <button class="btn btn-outline btn-sm" onclick="switchView('home')">رجوع</button>
+        </div>
+
+        <div id="gpsStatusBox" class="alert-box alert-info">
+          🛰️ جاري تحديد موقعك الحالي عبر GPS...
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+          <span id="gpsAccuracyBadge" class="badge badge-blue">الدقة: --</span>
+          <button class="btn btn-outline btn-sm" onclick="detectSaveGPS()">🔄 تحديث GPS</button>
+        </div>
+
+        <div id="saveMap" class="map-box"></div>
+        <p style="font-size:0.78rem; color:var(--text-muted); margin:7px 0 14px;">
+          💡 يمكنك سحب الدبوس أو الضغط على أي نقطة في الخريطة لتعديل موقع السيارة يدويًا بدقة.
+        </p>
+
+        <div class="form-group">
+          <label class="form-label" for="carPlaceName">اسم المكان (مول، شارع، جراج...)</label>
+          <input type="text" id="carPlaceName" class="form-control" placeholder="مثال: سيتي ستارز / شارع عباس العقاد" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">رقم الدور</label>
+          <div class="chips-row" id="floorChips">
+            <button type="button" class="chip" data-floor="B1">B1</button>
+            <button type="button" class="chip" data-floor="B2">B2</button>
+            <button type="button" class="chip" data-floor="B3">B3</button>
+            <button type="button" class="chip" data-floor="الأرضي">الأرضي</button>
+            <button type="button" class="chip" data-floor="الأول">الأول</button>
+            <button type="button" class="chip" data-floor="الثاني">الثاني</button>
+            <button type="button" class="chip" data-floor="السطح">السطح</button>
+          </div>
+          <input type="text" id="carFloorCustom" class="form-control" style="margin-top:8px;" placeholder="أو اكتب الدور يدويًا..." />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="carZone">القطاع / المنطقة</label>
+            <input type="text" id="carZone" class="form-control" placeholder="مثال: القطاع الأزرق / A" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="carSpot">رقم الموقف / العمود</label>
+            <input type="text" id="carSpot" class="form-control" placeholder="مثال: 42" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="carNotes">ملاحظات إضافية</label>
+          <textarea id="carNotes" class="form-control" rows="2" placeholder="مثال: بجانب بوابة 3 أو المصعد الشرقي"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">📷 صورة لمكان السيارة أو العمود القريب</label>
+          <input type="file" id="carPhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoSelected(event)" />
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('carPhotoInput').click()">📷 التقاط / اختيار صورة</button>
+            <button type="button" class="btn btn-danger btn-sm" id="removePhotoBtn" style="display:none;" onclick="clearSelectedPhoto()">🗑️ إزالة الصورة</button>
+          </div>
+          <div id="photoPreviewWrap" class="photo-preview-wrap">
+            <img id="photoPreviewImg" class="photo-preview" alt="صورة مكان الركن" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">⏱️ تذكير ذكي بوقت الركن (اختياري)</label>
+          <select id="parkingTimerSelect" class="form-control">
+            <option value="0">بدون تذكير</option>
+            <option value="30">بعد 30 دقيقة</option>
+            <option value="60">بعد ساعة</option>
+            <option value="120">بعد ساعتين</option>
+            <option value="180">بعد 3 ساعات</option>
+          </select>
+        </div>
+
+        <button class="btn btn-hero-save btn-block" onclick="saveCarLocation()">
+          💾 حفظ موقع السيارة الآن
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: RETURN TO CAR ==================== -->
+    <section id="view-return" class="view">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🚗 العودة إلى سيارتي</h2>
+          <button class="btn btn-outline btn-sm" onclick="switchView('home')">رجوع</button>
+        </div>
+
+        <div id="returnGpsAlert" class="alert-box alert-info" style="display:none;"></div>
+
+        <div class="distance-hero">
+          <div>
+            <div class="distance-val" id="returnDistanceVal">--</div>
+            <div class="distance-lbl">المسافة التقريبية</div>
+          </div>
+          <div>
+            <div class="distance-val" id="returnWalkVal">--</div>
+            <div class="distance-lbl">وقت المشي المتوقع</div>
+          </div>
+        </div>
+
+        <div id="returnMap" class="map-box tall"></div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
+          <a id="gmapsWalkBtn" href="#" target="_blank" rel="noopener" class="btn btn-primary">
+            🚶 مشي (Google Maps)
+          </a>
+          <a id="gmapsDriveBtn" href="#" target="_blank" rel="noopener" class="btn btn-success">
+            🗺️ قيادة (Google Maps)
+          </a>
+        </div>
+        <div style="margin-top:10px;">
+          <a id="wazeNavBtn" href="#" target="_blank" rel="noopener" class="btn btn-waze btn-block">
+            🧭 فتح الملاحة عبر Waze
+          </a>
+        </div>
+      </div>
+
+      <!-- Saved Parking Notes during return -->
+      <div class="card" id="returnDetailsCard">
+        <h3 class="card-title" style="margin-bottom:10px;">📋 تفاصيل وملاحظات الركن</h3>
+        <div id="returnDetailsContent"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: FAVORITES ==================== -->
+    <section id="view-favorites" class="view">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">⭐ الأماكن المفضلة</h2>
+          <button class="btn btn-primary btn-sm" onclick="openFavoriteModal()">➕ إضافة مكان</button>
+        </div>
+        <p style="font-size:0.83rem; color:var(--text-muted); margin-top:0;">
+          احفظ أماكنك المهمة (البيت، العمل، بيت أختي...) للوصول إليها بضغطة واحدة عبر الخرائط.
+        </p>
+        <div id="favoritesList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: HISTORY ==================== -->
+    <section id="view-history" class="view">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🕒 سجل مواقف السيارة</h2>
+          <button class="btn btn-danger btn-sm" onclick="clearAllHistory()">🗑️ مسح السجل</button>
+        </div>
+
+        <div class="form-group">
+          <input type="search" id="historySearchInput" class="form-control" placeholder="🔍 ابحث باسم المكان أو القطاع أو الملاحظات..." oninput="renderHistory()" />
+        </div>
+
+        <div class="chips-row" style="margin-bottom:14px;" id="historyFilterChips">
+          <button class="chip active" data-filter="all" onclick="setHistoryFilter('all', this)">الكل</button>
+          <button class="chip" data-filter="photo" onclick="setHistoryFilter('photo', this)">📷 بصور فقط</button>
+          <button class="chip" data-filter="week" onclick="setHistoryFilter('week', this)">📅 آخر 7 أيام</button>
+        </div>
+
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: SETTINGS ==================== -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:12px;">⚙️ الإعدادات والنسخ الاحتياطي</h2>
+
+        <div class="item-card">
+          <div class="item-title">🎨 المظهر</div>
+          <div class="item-meta">اختر بين الوضع النهاري والوضع الليلي المريح للعين.</div>
+          <div class="item-actions">
+            <button class="btn btn-outline btn-sm" onclick="toggleTheme()">تبديل الوضع الليلي / النهاري</button>
+          </div>
+        </div>
+
+        <div class="item-card">
+          <div class="item-title">📲 تثبيت التطبيق على الهاتف (PWA)</div>
+          <div class="item-meta" id="installStatusText">
+            يمكنك تثبيت «أين سيارتي؟» على الشاشة الرئيسية في أندرويد ليعمل مثل التطبيقات الأصلية وبدون إنترنت.
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-primary btn-sm" id="installSettingsBtn" onclick="triggerPWAInstall()">تثبيت التطبيق الآن</button>
+          </div>
+        </div>
+
+        <div class="item-card">
+          <div class="item-title">💾 النسخ الاحتياطي والاستعادة</div>
+          <div class="item-meta">تصدير جميع مواقعك المفضلة وسجل المواقف والصور في ملف JSON، أو استعادتها لاحقًا.</div>
+          <div class="item-actions">
+            <button class="btn btn-primary btn-sm" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية</button>
+            <button class="btn btn-outline btn-sm" onclick="document.getElementById('importBackupInput').click()">⬆️ استيراد نسخة</button>
+            <input type="file" id="importBackupInput" accept="application/json" style="display:none;" onchange="importBackup(event)" />
+          </div>
+        </div>
+
+        <div class="item-card">
+          <div class="item-title">🔒 الخصوصية والتخزين المحلي</div>
+          <div class="item-meta">
+            جميع بياناتك وإحداثياتك وصورك محفوظة محليًا 100% داخل قاعدة بيانات <strong>IndexedDB</strong> على جهازك فقط، ولا يتم إرسالها أو مشاركتها مع أي خادم خارجي.
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-home" onclick="switchView('home')">
+      <span class="nav-ico">🏠</span>
+      <span>الرئيسية</span>
+    </button>
+    <button class="nav-btn" id="nav-favorites" onclick="switchView('favorites')">
+      <span class="nav-ico">⭐</span>
+      <span>المفضلة</span>
+    </button>
+    <button class="nav-btn" id="nav-history" onclick="switchView('history')">
+      <span class="nav-ico">🕒</span>
+      <span>السجل</span>
+    </button>
+    <button class="nav-btn" id="nav-settings" onclick="switchView('settings')">
+      <span class="nav-ico">⚙️</span>
+      <span>الإعدادات</span>
+    </button>
+  </nav>
+
+  <!-- Favorite Add/Edit Modal -->
+  <div id="favoriteModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-header">
+        <h3 class="card-title" id="favModalTitle">➕ إضافة مكان مفضل</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeFavoriteModal()">إغلاق</button>
+      </div>
+
+      <input type="hidden" id="favEditId" />
+
+      <div class="form-group">
+        <label class="form-label">اختصارات سريعة</label>
+        <div class="chips-row">
+          <button type="button" class="chip" onclick="applyFavPreset('🏠', 'البيت')">🏠 البيت</button>
+          <button type="button" class="chip" onclick="applyFavPreset('🏢', 'العمل')">🏢 العمل</button>
+          <button type="button" class="chip" onclick="applyFavPreset('🏡', 'البيت الثاني')">🏡 البيت الثاني</button>
+          <button type="button" class="chip" onclick="applyFavPreset('🏠', 'بيت أختي')">🏠 بيت أختي</button>
+          <button type="button" class="chip" onclick="applyFavPreset('⭐', '')">⭐ مكان آخر</button>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="favIcon">الأيقونة</label>
+          <input type="text" id="favIcon" class="form-control" value="⭐" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="favName">اسم المكان *</label>
+          <input type="text" id="favName" class="form-control" placeholder="مثال: البيت" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="favAddress">العنوان (اختياري)</label>
+        <input type="text" id="favAddress" class="form-control" placeholder="مثال: مصر الجديدة، القاهرة" />
+      </div>
+
+      <div class="form-group">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label class="form-label" style="margin:0;">الموقع على الخريطة</label>
+          <button type="button" class="btn btn-outline btn-sm" onclick="detectFavGPS()">🛰️ موقعي الحالي</button>
+        </div>
+        <div id="favMap" class="map-box" style="height:190px;"></div>
+        <div class="form-row-2" style="margin-top:8px;">
+          <input type="number" step="any" id="favLat" class="form-control" placeholder="خط العرض (Lat)" />
+          <input type="number" step="any" id="favLng" class="form-control" placeholder="خط الطول (Lng)" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="favNotes">ملاحظات إضافية</label>
+        <textarea id="favNotes" class="form-control" rows="2" placeholder="رقم الشقة، علامة مميزة..."></textarea>
+      </div>
+
+      <button class="btn btn-primary btn-block" onclick="saveFavorite()">💾 حفظ المكان</button>
+    </div>
+  </div>
+
+  <!-- Fullscreen Photo Viewer Modal -->
+  <div id="photoModal" class="modal-backdrop" onclick="this.classList.remove('show')">
+    <div style="max-width:94vw; max-height:90vh; text-align:center;">
+      <img id="photoModalImg" style="max-width:100%; max-height:82vh; border-radius:16px; box-shadow:0 12px 40px rgba(0,0,0,0.6);" alt="معاينة الصورة" />
+      <div style="margin-top:10px;">
+        <button class="btn btn-outline btn-sm">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+       1. IndexedDB Storage Layer (MyCarLocationDB)
+       ========================================================= */
+    const DB_NAME = 'MyCarLocationDB';
+    const DB_VERSION = 1;
+    let db = null;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'key' });
+          if (!d.objectStoreNames.contains('history')) d.createObjectStore('history', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('favorites')) d.createObjectStore('favorites', { keyPath: 'id' });
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbPut(storeName, value) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(value);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbGet(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbClear(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    /* =========================================================
+       2. App State & Utilities
+       ========================================================= */
+    let currentCar = null;
+    let historyItems = [];
+    let favoriteItems = [];
+    let historyFilter = 'all';
+
+    // Maps & GPS Watchers
+    let homeMiniMap = null;
+    let saveMap = null, saveMarker = null;
+    let returnMap = null, returnCarMarker = null, returnUserMarker = null, returnLine = null;
+    let favMap = null, favMarker = null;
+    let returnWatchId = null;
+
+    // Draft Save State
+    let draftCoords = { lat: 30.0444, lng: 31.2357, accuracy: null }; // Cairo default fallback
+    let selectedFloor = '';
+    let selectedPhotoBase64 = null;
+
+    // PWA Install Prompt
+    let deferredInstallPrompt = null;
+    let timerInterval = null;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatDateTime(ts) {
+      try {
+        return new Intl.DateTimeFormat('ar-EG', {
+          weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        }).format(new Date(ts));
+      } catch {
+        return new Date(ts).toLocaleString();
+      }
+    }
+
+    function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(meters) {
+      if (meters == null || isNaN(meters)) return '--';
+      if (meters < 1000) return `${Math.round(meters)} متر`;
+      return `${(meters / 1000).toFixed(2)} كم`;
+    }
+
+    function formatWalkTime(meters) {
+      if (meters == null || isNaN(meters)) return '--';
+      const mins = Math.max(1, Math.round(meters / 80));
+      if (mins < 60) return `${mins} دقيقة`;
+      const hrs = Math.floor(mins / 60);
+      const rem = mins % 60;
+      return `${hrs} س ${rem} د`;
+    }
+
+    function getGPS(options = { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }) {
+      return new Promise((resolve, reject) => {
+        if (!('geolocation' in navigator)) {
+          reject({ code: 0, message: 'متصفحك لا يدعم تحديد الموقع الجغرافي (GPS).' });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy)
+          }),
+          (err) => {
+            let msg = 'تعذر تحديد موقعك الحالي.';
+            if (err.code === 1) msg = 'تم رفض إذن الوصول للموقع. يرجى السماح بصلاحية الموقع من إعدادات المتصفح.';
+            else if (err.code === 2) msg = 'إشارة الـ GPS غير متاحة حاليًا. تأكد من تفعيل الموقع (Location) في هاتفك أو حدد موقعك يدويًا على الخريطة.';
+            else if (err.code === 3) msg = 'انتهت مهلة تحديد الموقع بسبب ضعف الإشارة. يمكنك المحاولة مجددًا أو سحب الدبوس يدويًا على الخريطة.';
+            reject({ code: err.code, message: msg });
+          },
+          options
+        );
+      });
+    }
+
+    function openPhotoModal(src) {
+      document.getElementById('photoModalImg').src = src;
+      document.getElementById('photoModal').classList.add('show');
+    }
+
+    function googleMapsLink(lat, lng, mode = 'walking') {
+      return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
+    }
+
+    function wazeLink(lat, lng) {
+      return `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+    }
+
+    /* =========================================================
+       3. Navigation & Theme
+       ========================================================= */
+    function switchView(name) {
+      // Stop return watcher if leaving return view
+      if (name !== 'return' && returnWatchId !== null) {
+        navigator.geolocation.clearWatch(returnWatchId);
+        returnWatchId = null;
+      }
+
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      const target = document.getElementById(`view-${name}`);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      const navBtn = document.getElementById(`nav-${name}`);
+      if (navBtn) navBtn.classList.add('active');
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (name === 'home') renderHome();
+      if (name === 'favorites') renderFavorites();
+      if (name === 'history') renderHistory();
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.getElementById('themeToggleBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
+      localStorage.setItem('mcl_theme', theme);
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+
+    document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+
+    /* =========================================================
+       4. Render Home View
+       ========================================================= */
+    function renderHome() {
+      const container = document.getElementById('lastCarContent');
+      const distBadge = document.getElementById('homeDistanceBadge');
+
+      if (!currentCar) {
+        distBadge.style.display = 'none';
+        container.innerHTML = `
+          <div class="alert-box alert-warning" style="margin-bottom:0;">
+            ⚠️ لا يوجد موقع محفوظ للسيارة حاليًا. اضغط على «📍 احفظ مكان سيارتي» عند الركن لتسجيل موقعها فورًا.
+          </div>
+        `;
+      } else {
+        const floorStr = currentCar.floor || 'غير محدد';
+        const zoneStr = [currentCar.zone, currentCar.spot ? `موقف ${currentCar.spot}` : ''].filter(Boolean).join(' • ') || 'غير محدد';
+
+        container.innerHTML = `
+          <div style="font-size:1.05rem; font-weight:800; margin-bottom:4px;">
+            📍 ${escapeHtml(currentCar.placeName || 'موقع السيارة المحفوظ')}
+          </div>
+          <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">
+            🕒 ${formatDateTime(currentCar.timestamp)}
+          </div>
+          <div id="homeMiniMap" class="map-box" style="height:170px; margin-bottom:10px;"></div>
+          <div class="info-grid">
+            <div class="info-pill">
+              <div class="info-pill-label">الدور</div>
+              <div class="info-pill-val">${escapeHtml(floorStr)}</div>
+            </div>
+            <div class="info-pill">
+              <div class="info-pill-label">القطاع / الموقف</div>
+              <div class="info-pill-val">${escapeHtml(zoneStr)}</div>
+            </div>
+          </div>
+          ${currentCar.notes ? `<div class="info-pill" style="margin-bottom:10px;"><div class="info-pill-label">ملاحظات</div><div class="info-pill-val" style="font-weight:600; font-size:0.9rem;">${escapeHtml(currentCar.notes)}</div></div>` : ''}
+          ${currentCar.photo ? `<img src="${currentCar.photo}" class="photo-preview" style="max-height:160px; margin-bottom:10px;" onclick="openPhotoModal(this.src)" alt="صورة السيارة" />` : ''}
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="openReturnCarView()">🧭 توجيه إلى السيارة</button>
+            <a href="${googleMapsLink(currentCar.lat, currentCar.lng, 'walking')}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ خرائط جوجل</a>
+          </div>
+        `;
+
+        // Render mini map
+        setTimeout(() => {
+          if (typeof L !== 'undefined' && document.getElementById('homeMiniMap')) {
+            if (homeMiniMap) { homeMiniMap.remove(); homeMiniMap = null; }
+            homeMiniMap = L.map('homeMiniMap', { zoomControl: false, attributionControl: false })
+              .setView([currentCar.lat, currentCar.lng], 16);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(homeMiniMap);
+            L.marker([currentCar.lat, currentCar.lng]).addTo(homeMiniMap);
+          }
+        }, 50);
+
+        // Update live distance badge quietly
+        getGPS({ enableHighAccuracy: false, timeout: 7000, maximumAge: 30000 })
+          .then(pos => {
+            const d = calcDistanceMeters(pos.lat, pos.lng, currentCar.lat, currentCar.lng);
+            distBadge.textContent = `تبعد ${formatDistance(d)}`;
+            distBadge.style.display = 'inline-flex';
+          })
+          .catch(() => { distBadge.style.display = 'none'; });
+      }
+
+      // Preview Favorites (top 3)
+      const favWrap = document.getElementById('homeFavoritesPreview');
+      if (!favoriteItems.length) {
+        favWrap.innerHTML = `<div class="item-meta">لا توجد أماكن مفضلة بعد. <a href="javascript:void(0)" onclick="switchView('favorites'); openFavoriteModal();" style="color:var(--primary); font-weight:700;">أضف مكانك الأول</a></div>`;
+      } else {
+        favWrap.innerHTML = favoriteItems.slice(0, 3).map(f => `
+          <div class="item-card" style="padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div>
+              <div class="item-title" style="margin:0;">${escapeHtml(f.icon || '⭐')} ${escapeHtml(f.name)}</div>
+              ${f.address ? `<div class="item-meta">${escapeHtml(f.address)}</div>` : ''}
+            </div>
+            <a href="${googleMapsLink(f.lat, f.lng, 'driving')}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">🗺️ اذهب</a>
+          </div>
+        `).join('');
+      }
+
+      // Preview Recent History (top 2)
+      const histWrap = document.getElementById('homeHistoryPreview');
+      if (!historyItems.length) {
+        histWrap.innerHTML = `<div class="item-meta">سيظهر هنا سجل جميع عمليات الركن السابقة تلقائيًا.</div>`;
+      } else {
+        histWrap.innerHTML = historyItems.slice(0, 2).map(h => `
+          <div class="item-card" style="padding:10px 12px;">
+            <div class="item-title">📍 ${escapeHtml(h.placeName || 'موقف سيارة')}</div>
+            <div class="item-meta">🕒 ${formatDateTime(h.timestamp)} ${h.floor ? `• الدور: ${escapeHtml(h.floor)}` : ''}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    /* =========================================================
+       5. Save Car Location Flow
+       ========================================================= */
+    function openSaveCarView() {
+      switchView('save');
+      // Reset inputs
+      document.getElementById('carPlaceName').value = '';
+      document.getElementById('carFloorCustom').value = '';
+      document.getElementById('carZone').value = '';
+      document.getElementById('carSpot').value = '';
+      document.getElementById('carNotes').value = '';
+      document.getElementById('parkingTimerSelect').value = '0';
+      selectedFloor = '';
+      document.querySelectorAll('#floorChips .chip').forEach(c => c.classList.remove('active'));
+      clearSelectedPhoto();
+
+      setTimeout(() => {
+        initSaveMap(draftCoords.lat, draftCoords.lng);
+        detectSaveGPS();
+      }, 60);
+    }
+
+    // Floor chips
+    document.querySelectorAll('#floorChips .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#floorChips .chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        selectedFloor = chip.dataset.floor;
+        document.getElementById('carFloorCustom').value = selectedFloor;
+      });
+    });
+
+    function initSaveMap(lat, lng) {
+      if (typeof L === 'undefined') return;
+      if (saveMap) {
+        saveMap.setView([lat, lng], 17);
+        saveMarker.setLatLng([lat, lng]);
+        saveMap.invalidateSize();
+        return;
+      }
+      saveMap = L.map('saveMap').setView([lat, lng], 17);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(saveMap);
+      saveMarker = L.marker([lat, lng], { draggable: true }).addTo(saveMap);
+
+      saveMarker.on('dragend', () => {
+        const pos = saveMarker.getLatLng();
+        draftCoords.lat = pos.lat;
+        draftCoords.lng = pos.lng;
+        showToast('تم تعديل موقع الدبوس يدويًا ✓');
+      });
+
+      saveMap.on('click', (e) => {
+        draftCoords.lat = e.latlng.lat;
+        draftCoords.lng = e.latlng.lng;
+        saveMarker.setLatLng(e.latlng);
+      });
+    }
+
+    async function detectSaveGPS() {
+      const box = document.getElementById('gpsStatusBox');
+      const accBadge = document.getElementById('gpsAccuracyBadge');
+      box.className = 'alert-box alert-info';
+      box.textContent = '🛰️ جاري تحديد موقعك الحالي بدقة عالية عبر GPS...';
+
+      try {
+        const pos = await getGPS();
+        draftCoords = pos;
+        initSaveMap(pos.lat, pos.lng);
+
+        let quality = 'ممتازة';
+        let badgeCls = 'badge-green';
+        if (pos.accuracy > 50) { quality = 'ضعيفة (يُفضّل ضبط الدبوس يدويًا)'; badgeCls = 'badge-red'; }
+        else if (pos.accuracy > 20) { quality = 'متوسطة'; badgeCls = 'badge-amber'; }
+
+        accBadge.className = `badge ${badgeCls}`;
+        accBadge.textContent = `الدقة: ± ${pos.accuracy} متر (${quality})`;
+        box.className = 'alert-box alert-info';
+        box.textContent = `✅ تم التقاط الإحداثيات (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}).`;
+      } catch (err) {
+        accBadge.className = 'badge badge-red';
+        accBadge.textContent = 'GPS غير متاح';
+        box.className = 'alert-box alert-danger';
+        box.textContent = `⚠️ ${err.message}`;
+      }
+    }
+
+    function handlePhotoSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 900;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+            else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          selectedPhotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
+          document.getElementById('photoPreviewImg').src = selectedPhotoBase64;
+          document.getElementById('photoPreviewWrap').classList.add('show');
+          document.getElementById('removePhotoBtn').style.display = 'inline-flex';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearSelectedPhoto() {
+      selectedPhotoBase64 = null;
+      document.getElementById('carPhotoInput').value = '';
+      document.getElementById('photoPreviewWrap').classList.remove('show');
+      document.getElementById('removePhotoBtn').style.display = 'none';
+    }
+
+    async function saveCarLocation() {
+      const placeName = document.getElementById('carPlaceName').value.trim() || 'موقع ركن السيارة';
+      const floor = document.getElementById('carFloorCustom').value.trim() || selectedFloor;
+      const zone = document.getElementById('carZone').value.trim();
+      const spot = document.getElementById('carSpot').value.trim();
+      const notes = document.getElementById('carNotes').value.trim();
+      const timerMins = parseInt(document.getElementById('parkingTimerSelect').value, 10) || 0;
+
+      const record = {
+        id: 'park_' + Date.now(),
+        placeName,
+        floor,
+        zone,
+        spot,
+        notes,
+        photo: selectedPhotoBase64,
+        lat: draftCoords.lat,
+        lng: draftCoords.lng,
+        accuracy: draftCoords.accuracy,
+        timestamp: Date.now()
+      };
+
+      currentCar = record;
+      await dbPut('meta', { key: 'currentCar', value: record });
+      await dbPut('history', record);
+      historyItems.unshift(record);
+
+      if (timerMins > 0) {
+        startParkingTimer(timerMins);
+      }
+
+      showToast('✅ تم حفظ موقع سيارتك بنجاح!');
+      switchView('home');
+    }
+
+    /* =========================================================
+       6. Return To Car Flow
+       ========================================================= */
+    function openReturnCarView(customRecord = null) {
+      const target = customRecord || currentCar;
+      if (!target) {
+        showToast('⚠️ لا يوجد موقع محفوظ للسيارة بعد!');
+        return;
+      }
+
+      switchView('return');
+
+      // Links
+      document.getElementById('gmapsWalkBtn').href = googleMapsLink(target.lat, target.lng, 'walking');
+      document.getElementById('gmapsDriveBtn').href = googleMapsLink(target.lat, target.lng, 'driving');
+      document.getElementById('wazeNavBtn').href = wazeLink(target.lat, target.lng);
+
+      // Details
+      document.getElementById('returnDetailsContent').innerHTML = `
+        <div style="font-weight:800; font-size:1rem; margin-bottom:4px;">📍 ${escapeHtml(target.placeName)}</div>
+        <div class="item-meta" style="margin-bottom:10px;">🕒 ${formatDateTime(target.timestamp)}</div>
+        <div class="info-grid">
+          <div class="info-pill"><div class="info-pill-label">الدور</div><div class="info-pill-val">${escapeHtml(target.floor || 'غير محدد')}</div></div>
+          <div class="info-pill"><div class="info-pill-label">القطاع / الموقف</div><div class="info-pill-val">${escapeHtml([target.zone, target.spot ? 'موقف ' + target.spot : ''].filter(Boolean).join(' • ') || 'غير محدد')}</div></div>
+        </div>
+        ${target.notes ? `<div class="info-pill" style="margin-bottom:10px;"><div class="info-pill-label">ملاحظات</div><div class="info-pill-val" style="font-weight:600;">${escapeHtml(target.notes)}</div></div>` : ''}
+        ${target.photo ? `<img src="${target.photo}" class="photo-preview" onclick="openPhotoModal(this.src)" alt="صورة الركن" />` : ''}
+      `;
+
+      // Init map
+      setTimeout(() => {
+        if (typeof L !== 'undefined') {
+          if (returnMap) { returnMap.remove(); returnMap = null; }
+          returnMap = L.map('returnMap').setView([target.lat, target.lng], 16);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(returnMap);
+          returnCarMarker = L.marker([target.lat, target.lng]).addTo(returnMap).bindPopup('🚗 سيارتك هنا').openPopup();
+          returnUserMarker = null;
+          returnLine = null;
+        }
+        startReturnLocationTracking(target);
+      }, 60);
+    }
+
+    function startReturnLocationTracking(target) {
+      const alertEl = document.getElementById('returnGpsAlert');
+      const distEl = document.getElementById('returnDistanceVal');
+      const walkEl = document.getElementById('returnWalkVal');
+
+      distEl.textContent = '...';
+      walkEl.textContent = '...';
+      alertEl.style.display = 'none';
+
+      if (!('geolocation' in navigator)) {
+        alertEl.className = 'alert-box alert-danger';
+        alertEl.textContent = '⚠️ متصفحك لا يدعم GPS. يمكنك استخدام أزرار خرائط جوجل أو Waze بالأسفل.';
+        alertEl.style.display = 'block';
+        return;
+      }
+
+      if (returnWatchId !== null) navigator.geolocation.clearWatch(returnWatchId);
+
+      returnWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const uLat = pos.coords.latitude;
+          const uLng = pos.coords.longitude;
+          const dist = calcDistanceMeters(uLat, uLng, target.lat, target.lng);
+          distEl.textContent = formatDistance(dist);
+          walkEl.textContent = formatWalkTime(dist);
+          alertEl.style.display = 'none';
+
+          if (returnMap && typeof L !== 'undefined') {
+            if (!returnUserMarker) {
+              returnUserMarker = L.circleMarker([uLat, uLng], {
+                radius: 8, color: '#ffffff', weight: 3, fillColor: '#2563eb', fillOpacity: 1
+              }).addTo(returnMap).bindPopup('أنت هنا');
+            } else {
+              returnUserMarker.setLatLng([uLat, uLng]);
+            }
+
+            if (returnLine) returnMap.removeLayer(returnLine);
+            returnLine = L.polyline([[uLat, uLng], [target.lat, target.lng]], {
+              color: '#2563eb', weight: 4, dashArray: '8, 8'
+            }).addTo(returnMap);
+
+            returnMap.fitBounds([[uLat, uLng], [target.lat, target.lng]], { padding: [35, 35], maxZoom: 17 });
+          }
+        },
+        (err) => {
+          alertEl.className = 'alert-box alert-warning';
+          alertEl.textContent = err.code === 1
+            ? '⚠️ تم رفض إذن الموقع. فعّل إذن الموقع لحساب المسافة، أو افتح Google Maps مباشرة.'
+            : '⚠️ تعذر تحديث موقعك الحالي. يمكنك فتح الملاحة عبر Google Maps أو Waze.';
+          alertEl.style.display = 'block';
+          distEl.textContent = '--';
+          walkEl.textContent = '--';
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 4000 }
+      );
+    }
+
+    /* =========================================================
+       7. Favorites CRUD
+       ========================================================= */
+    function renderFavorites() {
+      const list = document.getElementById('favoritesList');
+      if (!favoriteItems.length) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">⭐</div>
+            <div>لا توجد أماكن مفضلة محفوظة بعد.</div>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = favoriteItems.map(f => `
+        <div class="item-card">
+          <div class="item-top">
+            <div>
+              <div class="item-title">${escapeHtml(f.icon || '⭐')} ${escapeHtml(f.name)}</div>
+              ${f.address ? `<div class="item-meta">📍 ${escapeHtml(f.address)}</div>` : ''}
+              ${f.notes ? `<div class="item-meta">📝 ${escapeHtml(f.notes)}</div>` : ''}
+              <div class="item-meta">🌐 ${Number(f.lat).toFixed(5)}, ${Number(f.lng).toFixed(5)}</div>
+            </div>
+          </div>
+          <div class="item-actions">
+            <a href="${googleMapsLink(f.lat, f.lng, 'driving')}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">🗺️ Google Maps</a>
+            <a href="${wazeLink(f.lat, f.lng)}" target="_blank" rel="noopener" class="btn btn-waze btn-sm">🧭 Waze</a>
+            <button class="btn btn-outline btn-sm" onclick="openFavoriteModal('${f.id}')">✏️ تعديل</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteFavorite('${f.id}')">🗑️ حذف</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function applyFavPreset(icon, name) {
+      document.getElementById('favIcon').value = icon;
+      if (name) document.getElementById('favName').value = name;
+    }
+
+    function openFavoriteModal(editId = null) {
+      document.getElementById('favoriteModal').classList.add('show');
+      const existing = editId ? favoriteItems.find(x => x.id === editId) : null;
+
+      document.getElementById('favModalTitle').textContent = existing ? '✏️ تعديل مكان مفضل' : '➕ إضافة مكان مفضل';
+      document.getElementById('favEditId').value = existing ? existing.id : '';
+      document.getElementById('favIcon').value = existing ? (existing.icon || '⭐') : '🏠';
+      document.getElementById('favName').value = existing ? existing.name : '';
+      document.getElementById('favAddress').value = existing ? (existing.address || '') : '';
+      document.getElementById('favNotes').value = existing ? (existing.notes || '') : '';
+
+      const lat = existing ? existing.lat : draftCoords.lat;
+      const lng = existing ? existing.lng : draftCoords.lng;
+      document.getElementById('favLat').value = lat;
+      document.getElementById('favLng').value = lng;
+
+      setTimeout(() => {
+        initFavMap(lat, lng);
+        if (!existing) detectFavGPS(true);
+      }, 80);
+    }
+
+    function closeFavoriteModal() {
+      document.getElementById('favoriteModal').classList.remove('show');
+    }
+
+    function initFavMap(lat, lng) {
+      if (typeof L === 'undefined') return;
+      if (favMap) {
+        favMap.setView([lat, lng], 16);
+        favMarker.setLatLng([lat, lng]);
+        favMap.invalidateSize();
+        return;
+      }
+      favMap = L.map('favMap').setView([lat, lng], 16);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(favMap);
+      favMarker = L.marker([lat, lng], { draggable: true }).addTo(favMap);
+
+      favMarker.on('dragend', () => {
+        const p = favMarker.getLatLng();
+        document.getElementById('favLat').value = p.lat.toFixed(6);
+        document.getElementById('favLng').value = p.lng.toFixed(6);
+      });
+      favMap.on('click', (e) => {
+        favMarker.setLatLng(e.latlng);
+        document.getElementById('favLat').value = e.latlng.lat.toFixed(6);
+        document.getElementById('favLng').value = e.latlng.lng.toFixed(6);
+      });
+    }
+
+    async function detectFavGPS(silent = false) {
+      try {
+        const pos = await getGPS();
+        document.getElementById('favLat').value = pos.lat.toFixed(6);
+        document.getElementById('favLng').value = pos.lng.toFixed(6);
+        initFavMap(pos.lat, pos.lng);
+        if (!silent) showToast('✅ تم تحديد موقعك الحالي');
+      } catch (err) {
+        if (!silent) showToast('⚠️ ' + err.message);
+      }
+    }
+
+    async function saveFavorite() {
+      const id = document.getElementById('favEditId').value || ('fav_' + Date.now());
+      const icon = document.getElementById('favIcon').value.trim() || '⭐';
+      const name = document.getElementById('favName').value.trim();
+      const address = document.getElementById('favAddress').value.trim();
+      const notes = document.getElementById('favNotes').value.trim();
+      const lat = parseFloat(document.getElementById('favLat').value);
+      const lng = parseFloat(document.getElementById('favLng').value);
+
+      if (!name) { showToast('⚠️ يرجى إدخال اسم المكان'); return; }
+      if (isNaN(lat) || isNaN(lng)) { showToast('⚠️ يرجى تحديد إحداثيات صحيحة'); return; }
+
+      const item = { id, icon, name, address, notes, lat, lng, updatedAt: Date.now() };
+      await dbPut('favorites', item);
+
+      const idx = favoriteItems.findIndex(x => x.id === id);
+      if (idx >= 0) favoriteItems[idx] = item;
+      else favoriteItems.unshift(item);
+
+      closeFavoriteModal();
+      renderFavorites();
+      showToast('✅ تم حفظ المكان في المفضلة');
+    }
+
+    async function deleteFavorite(id) {
+      if (!confirm('هل تريد حذف هذا المكان من المفضلة؟')) return;
+      await dbDelete('favorites', id);
+      favoriteItems = favoriteItems.filter(x => x.id !== id);
+      renderFavorites();
+      showToast('🗑️ تم حذف المكان');
+    }
+
+    /* =========================================================
+       8. Parking History (Search, Filter, Reopen, Delete)
+       ========================================================= */
+    function setHistoryFilter(filter, btn) {
+      historyFilter = filter;
+      document.querySelectorAll('#historyFilterChips .chip').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const q = (document.getElementById('historySearchInput').value || '').trim().toLowerCase();
+      const now = Date.now();
+      const weekMs = 7 * 24 * 60 * 60 * 1000;
+
+      const filtered = historyItems.filter(item => {
+        if (historyFilter === 'photo' && !item.photo) return false;
+        if (historyFilter === 'week' && (now - item.timestamp) > weekMs) return false;
+        if (q) {
+          const hay = `${item.placeName} ${item.floor} ${item.zone} ${item.spot} ${item.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const list = document.getElementById('historyList');
+      if (!filtered.length) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">🕒</div>
+            <div>لا توجد سجلات مطابقة.</div>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = filtered.map(h => `
+        <div class="item-card">
+          <div class="item-title">📍 ${escapeHtml(h.placeName || 'موقع ركن')}</div>
+          <div class="item-meta">🕒 ${formatDateTime(h.timestamp)}</div>
+          <div class="item-meta">
+            ${h.floor ? `الدور: <strong>${escapeHtml(h.floor)}</strong> • ` : ''}
+            ${h.zone ? `القطاع: <strong>${escapeHtml(h.zone)}</strong> • ` : ''}
+            ${h.spot ? `الموقف: <strong>${escapeHtml(h.spot)}</strong>` : ''}
+          </div>
+          ${h.notes ? `<div class="item-meta">📝 ${escapeHtml(h.notes)}</div>` : ''}
+          <div class="item-meta">🌐 ${Number(h.lat).toFixed(5)}, ${Number(h.lng).toFixed(5)}</div>
+          ${h.photo ? `<img src="${h.photo}" class="photo-preview" style="max-height:140px; margin-top:8px;" onclick="openPhotoModal(this.src)" alt="صورة" />` : ''}
+          <div class="item-actions">
+            <button class="btn btn-primary btn-sm" onclick="reopenHistoryItem('${h.id}')">🧭 عرض على الخريطة</button>
+            <a href="${googleMapsLink(h.lat, h.lng, 'walking')}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ خرائط جوجل</a>
+            <button class="btn btn-danger btn-sm" onclick="deleteHistoryItem('${h.id}')">🗑️ حذف</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function reopenHistoryItem(id) {
+      const item = historyItems.find(x => x.id === id);
+      if (item) openReturnCarView(item);
+    }
+
+    async function deleteHistoryItem(id) {
+      if (!confirm('هل تريد حذف هذا السجل؟')) return;
+      await dbDelete('history', id);
+      historyItems = historyItems.filter(x => x.id !== id);
+      renderHistory();
+      showToast('🗑️ تم حذف السجل');
+    }
+
+    async function clearAllHistory() {
+      if (!historyItems.length) return;
+      if (!confirm('هل أنت متأكد من مسح سجل المواقف بالكامل؟')) return;
+      await dbClear('history');
+      historyItems = [];
+      renderHistory();
+      showToast('🗑️ تم مسح السجل بالكامل');
+    }
+
+    /* =========================================================
+       9. Smart Parking Timer & Arrival Check
+       ========================================================= */
+    function startParkingTimer(minutes) {
+      const endTs = Date.now() + minutes * 60 * 1000;
+      localStorage.setItem('mcl_timer_end', String(endTs));
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+      runTimerTicker();
+    }
+
+    function cancelParkingTimer() {
+      localStorage.removeItem('mcl_timer_end');
+      clearInterval(timerInterval);
+      document.getElementById('activeTimerBanner').style.display = 'none';
+      showToast('تم إلغاء مؤقت التذكير');
+    }
+
+    function runTimerTicker() {
+      clearInterval(timerInterval);
+      const endTs = parseInt(localStorage.getItem('mcl_timer_end') || '0', 10);
+      const banner = document.getElementById('activeTimerBanner');
+      const el = document.getElementById('timerCountdown');
+      if (!endTs || endTs <= Date.now()) {
+        banner.style.display = 'none';
+        return;
+      }
+      banner.style.display = 'flex';
+      const update = () => {
+        const rem = endTs - Date.now();
+        if (rem <= 0) {
+          clearInterval(timerInterval);
+          localStorage.removeItem('mcl_timer_end');
+          banner.style.display = 'none';
+          showToast('⏰ انتهى وقت التذكير الخاص بموقف سيارتك!');
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('أين سيارتي؟', { body: 'انتهى وقت التذكير المحدد لركن سيارتك.' });
+          }
+          return;
+        }
+        const m = Math.floor(rem / 60000);
+        const s = Math.floor((rem % 60000) / 1000);
+        el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
+      update();
+      timerInterval = setInterval(update, 1000);
+    }
+
+    function dismissArrivalBanner() {
+      document.getElementById('smartArrivalBanner').style.display = 'none';
+      sessionStorage.setItem('mcl_arrival_dismissed', '1');
+    }
+
+    async function checkSmartArrivalHint() {
+      if (!currentCar || sessionStorage.getItem('mcl_arrival_dismissed')) return;
+      // Only suggest if car was parked more than 25 minutes ago and user moved > 250m
+      if (Date.now() - currentCar.timestamp < 25 * 60 * 1000) return;
+      try {
+        const pos = await getGPS({ enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
+        const dist = calcDistanceMeters(pos.lat, pos.lng, currentCar.lat, currentCar.lng);
+        if (dist > 250) {
+          document.getElementById('smartArrivalBanner').style.display = 'block';
+        }
+      } catch { /* silent battery-friendly fallback */ }
+    }
+
+    /* =========================================================
+       10. Backup Export / Import (JSON)
+       ========================================================= */
+    function exportBackup() {
+      const payload = {
+        app: 'MyCarLocation',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        currentCar,
+        favorites: favoriteItems,
+        history: historyItems
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `my-car-location-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('⬇️ تم تنزيل النسخة الاحتياطية بنجاح');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (data.app !== 'MyCarLocation') throw new Error('ملف غير صالح');
+
+          if (data.currentCar) {
+            currentCar = data.currentCar;
+            await dbPut('meta', { key: 'currentCar', value: currentCar });
+          }
+          if (Array.isArray(data.favorites)) {
+            for (const f of data.favorites) await dbPut('favorites', f);
+          }
+          if (Array.isArray(data.history)) {
+            for (const h of data.history) await dbPut('history', h);
+          }
+
+          await loadAllData();
+          renderHome();
+          showToast('✅ تم استيراد النسخة الاحتياطية بنجاح!');
+        } catch {
+          showToast('⚠️ تعذر قراءة ملف النسخة الاحتياطية.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    /* =========================================================
+       11. PWA Registration, Install Prompt & Online/Offline
+       ========================================================= */
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('installHeaderBtn').style.display = 'grid';
+    });
+
+    async function triggerPWAInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          showToast('🎉 جاري تثبيت تطبيق أين سيارتي؟');
+          document.getElementById('installHeaderBtn').style.display = 'none';
+        }
+        deferredInstallPrompt = null;
+      } else {
+        showToast('افتح قائمة المتصفح (⋮) في Chrome واضغط «إضافة إلى الشاشة الرئيسية»');
+      }
+    }
+
+    document.getElementById('installHeaderBtn').addEventListener('click', triggerPWAInstall);
+
+    function updateOnlineStatus() {
+      const b = document.getElementById('offlineBanner');
+      if (navigator.onLine) b.classList.remove('show');
+      else b.classList.add('show');
+    }
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    /* =========================================================
+       12. Boot Application
+       ========================================================= */
+    async function loadAllData() {
+      const carMeta = await dbGet('meta', 'currentCar');
+      currentCar = carMeta ? carMeta.value : null;
+
+      historyItems = (await dbGetAll('history')).sort((a, b) => b.timestamp - a.timestamp);
+      favoriteItems = (await dbGetAll('favorites')).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    }
+
+    (async function boot() {
+      applyTheme(localStorage.getItem('mcl_theme') || 'light');
+      updateOnlineStatus();
+      await initDB();
+      await loadAllData();
+      renderHome();
+      runTimerTicker();
+      checkSmartArrivalHint();
+    })();
+  </script>
+</body>
+</html>
