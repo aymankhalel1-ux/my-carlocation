@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-car-location-test-v11';
+const CACHE_NAME = 'my-car-location-test-v12';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -48,10 +48,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Network-first for pages so app updates always reach the phone;
-  // if offline, fall back to the cached copy.
+  // 'no-cache' forces a fresh copy instead of the browser's cached one.
+  // If offline, fall back to the cached copy.
   if (req.mode === 'navigate' || url.pathname.endsWith('index.html')) {
     event.respondWith(
-      fetch(req)
+      fetch(new Request(req, { cache: 'no-cache' }))
         .then((res) => {
           if (res && res.status === 200) {
             const clone = res.clone();
