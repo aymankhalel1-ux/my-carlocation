@@ -1398,6 +1398,14 @@
       return { 'الأرضي': 'Ground', 'الأول': 'First', 'الثاني': 'Second', 'السطح': 'Roof' }[floor] || floor;
     }
 
+    // Old records were saved with the Arabic default name — show it in the current language
+    function displayPlaceName(name, fallbackKey) {
+      if (!name) return tr(fallbackKey);
+      if (name === 'موقع ركن السيارة') return tr('saveDefaultPlace');
+      if (name === 'موقع ركن') return tr('histParkDefault');
+      return name;
+    }
+
     function applyLang(lang) {
       currentLang = (lang === 'ar') ? 'ar' : 'en';
       localStorage.setItem('carAppLang', currentLang);
@@ -1717,7 +1725,7 @@
 
         container.innerHTML = `
           <div style="font-size:1.05rem; font-weight:800; margin-bottom:4px;">
-            📍 ${escapeHtml(currentCar.placeName || tr('savedPlaceDefault'))}
+            📍 ${escapeHtml(displayPlaceName(currentCar.placeName, 'savedPlaceDefault'))}
           </div>
           <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">
             🕒 ${formatDateTime(currentCar.timestamp)}
@@ -1785,7 +1793,7 @@
       } else {
         histWrap.innerHTML = historyItems.slice(0, 2).map(h => `
           <div class="item-card" style="padding:10px 12px;">
-            <div class="item-title">📍 ${escapeHtml(h.placeName || tr('histParkDefault'))}</div>
+            <div class="item-title">📍 ${escapeHtml(displayPlaceName(h.placeName, 'histParkDefault'))}</div>
             <div class="item-meta">🕒 ${formatDateTime(h.timestamp)} ${h.floor ? `• ${tr('floorLabelHist')} ${escapeHtml(floorName(h.floor))}` : ''}</div>
           </div>
         `).join('');
@@ -2014,7 +2022,7 @@
 
       // Details
       document.getElementById('returnDetailsContent').innerHTML = `
-        <div style="font-weight:800; font-size:1rem; margin-bottom:4px;">📍 ${escapeHtml(target.placeName)}</div>
+        <div style="font-weight:800; font-size:1rem; margin-bottom:4px;">📍 ${escapeHtml(displayPlaceName(target.placeName, 'savedPlaceDefault'))}</div>
         <div class="item-meta" style="margin-bottom:10px;">🕒 ${formatDateTime(target.timestamp)}</div>
         <div class="info-grid">
           <div class="info-pill"><div class="info-pill-label">${tr('floorLbl')}</div><div class="info-pill-val">${escapeHtml(target.floor || tr('notSet'))}</div></div>
@@ -2477,7 +2485,7 @@
 
       list.innerHTML = filtered.map(h => `
         <div class="item-card">
-          <div class="item-title">📍 ${escapeHtml(h.placeName || tr('histParkDefault'))}</div>
+          <div class="item-title">📍 ${escapeHtml(displayPlaceName(h.placeName, 'histParkDefault'))}</div>
           <div class="item-meta">🕒 ${formatDateTime(h.timestamp)}</div>
           <div class="item-meta">
             ${h.floor ? `${tr('floorLabelHist')} <strong>${escapeHtml(floorName(h.floor))}</strong> • ` : ''}
