@@ -22,15 +22,6 @@
   <!-- Leaflet Map CSS & JS (stored locally so the map works offline) -->
   <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
   <script src="./vendor/leaflet/leaflet.js"></script>
-  <script>
-    // Default map pin as an inline SVG so no marker images need the CDN
-    if (window.L) {
-      var __pinSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="41" viewBox="0 0 25 41"><path d="M12.5 0C5.6 0 0 5.6 0 12.5 0 21.9 12.5 41 12.5 41S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="#2563eb"/><circle cx="12.5" cy="12.5" r="5" fill="#fff"/></svg>';
-      var __pinUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(__pinSvg);
-      var __emptySvg = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="41" height="41"></svg>');
-      L.Icon.Default.mergeOptions({ iconUrl: __pinUrl, iconRetinaUrl: __pinUrl, shadowUrl: __emptySvg });
-    }
-  </script>
 
   <style>
     :root {
@@ -573,6 +564,8 @@
     .car-div-icon .car-badge { width:54px; height:54px; border-radius:50%; background:#fff;
       border:3px solid #2563eb; box-shadow:0 3px 12px rgba(0,0,0,.35);
       display:flex; align-items:center; justify-content:center; font-size:30px; line-height:1; }
+    /* Plain pin marker (favorites) drawn as vector, no image file needed */
+    .pin-div-icon { background:transparent; border:none; }
     .compass-needle { position:absolute; inset:0; transition:transform .25s linear; }
     .compass-needle .needle-arrow { position:absolute; top:30px; left:50%; transform:translateX(-50%);
       font-size:1.8rem; color:#2563eb; line-height:1; }
@@ -1538,6 +1531,8 @@
 
     // Clear car marker: a big white badge with a car, used on every map
     const carIcon = (typeof L !== 'undefined') ? L.divIcon({ className: 'car-div-icon', html: '<div class="car-badge">🚗</div>', iconSize: [54, 54], iconAnchor: [27, 27] }) : null;
+    // Plain pin marker for favorites: inline SVG, no image file needed
+    const pinIcon = (typeof L !== 'undefined') ? L.divIcon({ className: 'pin-div-icon', html: '<svg width="30" height="42" viewBox="0 0 25 41" xmlns="http://www.w3.org/2000/svg"><path d="M12.5 0C5.6 0 0 5.6 0 12.5 0 21.9 12.5 41 12.5 41S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="#2563eb"/><circle cx="12.5" cy="12.5" r="5" fill="#fff"/></svg>', iconSize: [30, 42], iconAnchor: [15, 42] }) : null;
     let lastAvgPos = null;     // previous averaged position (for GPS course)
     let gpsCourse = null;      // walking direction from movement
     let gpsCourseAt = 0;
@@ -2413,7 +2408,7 @@
       }
       favMap = L.map('favMap').setView([lat, lng], 16);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(favMap);
-      favMarker = L.marker([lat, lng], { draggable: true }).addTo(favMap);
+      favMarker = L.marker([lat, lng], { draggable: true, icon: pinIcon }).addTo(favMap);
 
       favMarker.on('dragend', () => {
         const p = favMarker.getLatLng();
