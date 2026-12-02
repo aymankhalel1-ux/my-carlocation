@@ -1,7 +1,7 @@
 {
-  "name": "Where's My Car? (Beta) - My Car Location",
+  "name": "Where's My Car? - My Car Location",
   "short_name": "My Car",
-  "description": "Beta copy of the Where's My Car? app — for edits and experiments without touching the original.",
+  "description": "Save your parking spot and find your way back to your car, with an arrow pointing the way.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./index.html",

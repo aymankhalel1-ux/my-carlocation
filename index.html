@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Where's My Car? (Beta) — My Car Location</title>
+  <title>Where's My Car? — My Car Location</title>
   <meta name="description" content="A professional progressive web app to save your parking spot, find your way back to your car, and keep your favorite places." />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -576,7 +576,7 @@
     <div class="brand">
       <div class="brand-icon">🚗</div>
       <div>
-        <div class="brand-title" data-i18n="appTitle">أين سيارتي؟ 🧪</div>
+        <div class="brand-title" data-i18n="appTitle">أين سيارتي؟</div>
         <div class="brand-sub">My Car Location</div>
       </div>
     </div>
@@ -890,6 +890,9 @@
           <div class="item-meta" data-i18n-html="privacyDesc">
             جميع بياناتك وإحداثياتك وصورك محفوظة محليًا 100% داخل قاعدة بيانات <strong>IndexedDB</strong> على جهازك فقط، ولا يتم إرسالها أو مشاركتها مع أي خادم خارجي.
           </div>
+          <div class="item-actions">
+            <a href="./privacy-policy.html" class="btn btn-outline btn-sm" data-i18n="privacyLink">عرض سياسة الخصوصية كاملة</a>
+          </div>
         </div>
       </div>
     </section>
@@ -990,8 +993,8 @@
        ========================================================= */
     const I18N = {
       en: {
-        pageTitle: "Where's My Car? (Beta) — My Car Location",
-        appTitle: "Where's My Car? 🧪",
+        pageTitle: "Where's My Car? — My Car Location",
+        appTitle: "Where's My Car?",
         offlineBanner: "📡 You're offline — your saved data is available locally, but map images may not load until you're back online.",
         arrivalTitle: "💡 Looks like you've arrived somewhere new! Want to save your car's location now?",
         arrivalSave: "📍 Save now",
@@ -1081,6 +1084,7 @@
         importBtn: "⬆️ Import backup",
         privacyTitle: "🔒 Privacy & local storage",
         privacyDesc: "All your data, coordinates and photos are stored 100% locally inside the <strong>IndexedDB</strong> database on your device only, and are never sent or shared with any external server.",
+        privacyLink: "View the full privacy policy",
         navHome: "Home",
         navFav: "Favorites",
         navHist: "History",
@@ -1186,8 +1190,8 @@
         langAr: "العربية"
       },
       ar: {
-        pageTitle: "أين سيارتي؟ (تجريبي) — My Car Location",
-        appTitle: "أين سيارتي؟ 🧪",
+        pageTitle: "أين سيارتي؟ — My Car Location",
+        appTitle: "أين سيارتي؟",
         offlineBanner: "📡 أنت تعمل الآن دون إنترنت — بياناتك المحفوظة متاحة محليًا، وقد لا تظهر صور الخريطة حتى يعود الاتصال.",
         arrivalTitle: "💡 يبدو أنك وصلت إلى مكان جديد! هل تريد حفظ مكان سيارتك الآن؟",
         arrivalSave: "📍 احفظ الآن",
@@ -1277,6 +1281,7 @@
         importBtn: "⬆️ استيراد نسخة",
         privacyTitle: "🔒 الخصوصية والتخزين المحلي",
         privacyDesc: "جميع بياناتك وإحداثياتك وصورك محفوظة محليًا 100% داخل قاعدة بيانات <strong>IndexedDB</strong> على جهازك فقط، ولا يتم إرسالها أو مشاركتها مع أي خادم خارجي.",
+        privacyLink: "عرض سياسة الخصوصية كاملة",
         navHome: "الرئيسية",
         navFav: "المفضلة",
         navHist: "السجل",
