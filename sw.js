@@ -1,10 +1,12 @@
-const CACHE_NAME = 'my-car-location-test-v7';
+const CACHE_NAME = 'my-car-location-test-v8';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './vendor/leaflet/leaflet.js',
+  './vendor/leaflet/leaflet.css'
 ];
 
 self.addEventListener('install', (event) => {
@@ -62,7 +64,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for app shell and CDN assets (Leaflet / Fonts)
+  // Cache-first for the app shell and local assets
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
