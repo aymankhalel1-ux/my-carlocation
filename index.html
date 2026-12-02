@@ -1057,6 +1057,7 @@
     let lastAvgPos = null;     // previous averaged position (for GPS course)
     let gpsCourse = null;      // walking direction from movement
     let gpsCourseAt = 0;
+    let gpsCourseSamples = []; // last 3 GPS courses (smoothed)
 
     // Draft Save State
     let draftCoords = { lat: 30.0444, lng: 31.2357, accuracy: null }; // Cairo default fallback
@@ -1603,33 +1604,55 @@
       }
 
       if (returnWatchId !== null) navigator.geolocation.clearWatch(returnWatchId);
-      posBuffer = []; lastAvgPos = null; gpsCourse = null;
+      posBuffer = []; lastAvgPos = null; gpsCourse = null; gpsCourseSamples = [];
+
+      // Seed with the best fix first (up to 8s): the first raw fix is often the worst
+      getBestGPS(null, 8000).then((best) => {
+        posBuffer = [{ lat: best.lat, lng: best.lng, acc: best.accuracy }];
+        lastAvgPos = null; gpsCourse = null; gpsCourseSamples = [];
+        const dist0 = calcDistanceMeters(best.lat, best.lng, target.lat, target.lng);
+        distEl.textContent = formatDistance(dist0);
+        walkEl.textContent = formatWalkTime(dist0);
+        updateCompassTarget(best.lat, best.lng, target, dist0, best.accuracy);
+      }).catch(() => {});
 
       returnWatchId = navigator.geolocation.watchPosition(
         (pos) => {
           // Average the last 5 fixes (weighted by accuracy) instead of
           // trusting every single noisy fix — same idea as getBestGPS.
           const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy || 999 };
-          posBuffer.push(fix);
+          // Reject wild jumps: a fix 150m+ away with poor accuracy is a glitch, not movement
+          if (posBuffer.length > 0) {
+            const cur = weightedAvgPos(posBuffer);
+            const jump = calcDistanceMeters(cur.lat, cur.lng, fix.lat, fix.lng);
+            if (!(jump > 150 && fix.acc > 50)) posBuffer.push(fix);
+          } else {
+            posBuffer.push(fix);
+          }
           if (posBuffer.length > 5) posBuffer.shift();
           const avg = weightedAvgPos(posBuffer);
-          const uLat = avg.lat;
-          const uLng = avg.lng;
+          let uLat = avg.lat;
+          let uLng = avg.lng;
           const bestAcc = Math.min(...posBuffer.map((f) => f.acc));
-          const dist = calcDistanceMeters(uLat, uLng, target.lat, target.lng);
-          distEl.textContent = formatDistance(dist);
-          walkEl.textContent = formatWalkTime(dist);
-          // Walking direction from movement (steadier than the compass sensor)
+          // Deadband + walking direction from movement (steadier than the compass sensor)
           if (lastAvgPos) {
             const moved = calcDistanceMeters(lastAvgPos.lat, lastAvgPos.lng, uLat, uLng);
             if (moved >= 8) {
-              gpsCourse = calcBearing(lastAvgPos.lat, lastAvgPos.lng, uLat, uLng);
+              const course = calcBearing(lastAvgPos.lat, lastAvgPos.lng, uLat, uLng);
+              gpsCourseSamples.push(course);
+              if (gpsCourseSamples.length > 3) gpsCourseSamples.shift();
+              gpsCourse = circularMeanDeg(gpsCourseSamples);
               gpsCourseAt = Date.now();
               lastAvgPos = { lat: uLat, lng: uLng };
+            } else if (moved < 3) {
+              uLat = lastAvgPos.lat; uLng = lastAvgPos.lng; // freeze jitter under 3m
             }
           } else {
             lastAvgPos = { lat: uLat, lng: uLng };
           }
+          const dist = calcDistanceMeters(uLat, uLng, target.lat, target.lng);
+          distEl.textContent = formatDistance(dist);
+          walkEl.textContent = formatWalkTime(dist);
           updateCompassTarget(uLat, uLng, target, dist, bestAcc);
           alertEl.style.display = 'none';
 
@@ -1659,7 +1682,7 @@
           distEl.textContent = '--';
           walkEl.textContent = '--';
         },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 4000 }
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
       );
     }
 
@@ -1709,7 +1732,10 @@
     function angDiff(a, b) { return (a - b + 540) % 360 - 180; }
 
     function updateCompassTarget(uLat, uLng, target, dist, acc) {
-      compassBearing = calcBearing(uLat, uLng, target.lat, target.lng);
+      // When accuracy is very poor (>50m), freeze the arrow on the last
+      // good bearing instead of swinging it with junk fixes.
+      const poor = acc != null && acc > 50 && compassBearing != null;
+      if (!poor) compassBearing = calcBearing(uLat, uLng, target.lat, target.lng);
       compassLastDist = dist;
       compassLastAcc = acc;
       renderCompass();
@@ -1746,7 +1772,8 @@
         let t = compassLastAcc == null
           ? 'دقة الموقع: --'
           : 'دقة الموقع: ±' + Math.round(compassLastAcc) + ' م (متوسط آخر ' + posBuffer.length + ' قراءات)';
-        if (compassLastAcc != null && compassLastAcc > 25) t += ' — ضعيفة، السهم ممكن يتحرك';
+        if (compassLastAcc != null && compassLastAcc > 50) t += ' — ضعيفة جداً، السهم متوقف لحد ما الدقة تتحسن';
+        else if (compassLastAcc != null && compassLastAcc > 25) t += ' — ضعيفة، السهم ممكن يتحرك';
         // Magnetometer unstable? suggest figure-8 calibration
         if (headingSamples.length >= 4) {
           const mean = circularMeanDeg(headingSamples);
