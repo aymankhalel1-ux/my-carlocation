@@ -791,6 +791,7 @@
           <div class="compass-center">📍</div>
         </div>
         <div id="compassDirText" class="compass-dir">—</div>
+        <div id="compassAccText" class="item-meta" style="margin-top:2px;">دقة الموقع: --</div>
         <button class="btn btn-outline" id="compassBtn" onclick="toggleCompass()" style="display:none;">🔄 تفعيل السهم</button>
         <div id="compassStatus" class="item-meta" style="margin-top:8px;">لفّ بموبايلك — السهم هيفضل مشاور على العربية.</div>
       </div>
@@ -1052,6 +1053,10 @@
     let returnMap = null, returnCarMarker = null, returnUserMarker = null, returnLine = null;
     let favMap = null, favMarker = null;
     let returnWatchId = null;
+    let posBuffer = [];        // last 5 GPS fixes (averaged for accuracy)
+    let lastAvgPos = null;     // previous averaged position (for GPS course)
+    let gpsCourse = null;      // walking direction from movement
+    let gpsCourseAt = 0;
 
     // Draft Save State
     let draftCoords = { lat: 30.0444, lng: 31.2357, accuracy: null }; // Cairo default fallback
@@ -1598,15 +1603,34 @@
       }
 
       if (returnWatchId !== null) navigator.geolocation.clearWatch(returnWatchId);
+      posBuffer = []; lastAvgPos = null; gpsCourse = null;
 
       returnWatchId = navigator.geolocation.watchPosition(
         (pos) => {
-          const uLat = pos.coords.latitude;
-          const uLng = pos.coords.longitude;
+          // Average the last 5 fixes (weighted by accuracy) instead of
+          // trusting every single noisy fix — same idea as getBestGPS.
+          const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy || 999 };
+          posBuffer.push(fix);
+          if (posBuffer.length > 5) posBuffer.shift();
+          const avg = weightedAvgPos(posBuffer);
+          const uLat = avg.lat;
+          const uLng = avg.lng;
+          const bestAcc = Math.min(...posBuffer.map((f) => f.acc));
           const dist = calcDistanceMeters(uLat, uLng, target.lat, target.lng);
           distEl.textContent = formatDistance(dist);
           walkEl.textContent = formatWalkTime(dist);
-          updateCompassTarget(uLat, uLng, target, dist);
+          // Walking direction from movement (steadier than the compass sensor)
+          if (lastAvgPos) {
+            const moved = calcDistanceMeters(lastAvgPos.lat, lastAvgPos.lng, uLat, uLng);
+            if (moved >= 8) {
+              gpsCourse = calcBearing(lastAvgPos.lat, lastAvgPos.lng, uLat, uLng);
+              gpsCourseAt = Date.now();
+              lastAvgPos = { lat: uLat, lng: uLng };
+            }
+          } else {
+            lastAvgPos = { lat: uLat, lng: uLng };
+          }
+          updateCompassTarget(uLat, uLng, target, dist, bestAcc);
           alertEl.style.display = 'none';
 
           if (returnMap && typeof L !== 'undefined') {
@@ -1646,9 +1670,11 @@
        6b. Direction arrow (تجريبي): arrow points to the car
        ========================================================= */
     let compassBearing = null;   // degrees from user to car (0=N)
-    let compassHeading = null;   // device heading (0=N)
+    let compassHeading = null;   // device heading, smoothed (0=N)
     let compassActive = false;
     let compassLastDist = null;
+    let compassLastAcc = null;
+    let headingSamples = [];    // last 5 magnetometer readings
 
     function calcBearing(lat1, lon1, lat2, lon2) {
       const toRad = (d) => (d * Math.PI) / 180;
@@ -1664,9 +1690,28 @@
       return names[Math.round(deg / 45) % 8];
     }
 
-    function updateCompassTarget(uLat, uLng, target, dist) {
+    // Weighted average of fixes: accurate fixes count far more than noisy ones
+    function weightedAvgPos(fixes) {
+      let wSum = 0, latSum = 0, lngSum = 0;
+      for (const f of fixes) {
+        const w = 1 / Math.pow(Math.max(f.acc, 5), 2);
+        wSum += w; latSum += f.lat * w; lngSum += f.lng * w;
+      }
+      return { lat: latSum / wSum, lng: lngSum / wSum };
+    }
+
+    function circularMeanDeg(samples) {
+      let s = 0, c = 0;
+      for (const dgr of samples) { const r = dgr * Math.PI / 180; s += Math.sin(r); c += Math.cos(r); }
+      return (Math.atan2(s, c) * 180 / Math.PI + 360) % 360;
+    }
+
+    function angDiff(a, b) { return (a - b + 540) % 360 - 180; }
+
+    function updateCompassTarget(uLat, uLng, target, dist, acc) {
       compassBearing = calcBearing(uLat, uLng, target.lat, target.lng);
       compassLastDist = dist;
+      compassLastAcc = acc;
       renderCompass();
     }
 
@@ -1676,17 +1721,40 @@
       const needle = document.getElementById('compassNeedle');
       const marker = document.getElementById('dirCarMarker');
       const dirEl = document.getElementById('compassDirText');
+      const accEl = document.getElementById('compassAccText');
       if (compassBearing == null) return;
-      const rel = compassHeading == null ? compassBearing : (compassBearing - compassHeading + 360) % 360;
+      // While walking, GPS course (from movement) is steadier than the magnetometer
+      const useGps = gpsCourse != null && (Date.now() - gpsCourseAt) < 5000;
+      const heading = useGps ? gpsCourse : compassHeading;
+      const rel = heading == null ? compassBearing : (compassBearing - heading + 360) % 360;
       if (needle) needle.style.transform = 'rotate(' + rel + 'deg)';
       if (marker) {
         const rad = rel * Math.PI / 180;
         marker.style.left = (50 + 40 * Math.sin(rad)) + '%';
         marker.style.top = (50 - 40 * Math.cos(rad)) + '%';
       }
-      if (dirEl) dirEl.textContent = compassHeading == null
-        ? 'اتجاه السيارة من الشمال: ' + arabicDirectionName(compassBearing)
-        : 'سيارتك باتجاه: ' + arabicDirectionName(compassBearing);
+      if (dirEl) {
+        if (compassLastDist != null && compassLastDist < 10) {
+          dirEl.textContent = '🎉 وصلت! العربية قريبة منك';
+        } else if (heading == null) {
+          dirEl.textContent = 'اتجاه السيارة من الشمال: ' + arabicDirectionName(compassBearing);
+        } else {
+          dirEl.textContent = (useGps ? '🚶 سيارتك باتجاه مشيك: ' : 'سيارتك باتجاه: ') + arabicDirectionName(compassBearing);
+        }
+      }
+      if (accEl) {
+        let t = compassLastAcc == null
+          ? 'دقة الموقع: --'
+          : 'دقة الموقع: ±' + Math.round(compassLastAcc) + ' م (متوسط آخر ' + posBuffer.length + ' قراءات)';
+        if (compassLastAcc != null && compassLastAcc > 25) t += ' — ضعيفة، السهم ممكن يتحرك';
+        // Magnetometer unstable? suggest figure-8 calibration
+        if (headingSamples.length >= 4) {
+          const mean = circularMeanDeg(headingSamples);
+          const spread = Math.max(...headingSamples.map((h) => Math.abs(angDiff(h, mean))));
+          if (spread > 35) t += ' • 💡 حرّك موبايلك على شكل رقم 8 لمعايرة الاتجاه';
+        }
+        accEl.textContent = t;
+      }
     }
 
     function onCompassOrientation(ev) {
@@ -1694,7 +1762,14 @@
       if (typeof ev.webkitCompassHeading === 'number') h = ev.webkitCompassHeading;
       else if (typeof ev.alpha === 'number') h = (360 - ev.alpha) % 360;
       if (h == null || isNaN(h)) return;
-      compassHeading = h;
+      // Ignore single magnetic spikes (jump > 60 deg from the running mean)
+      if (headingSamples.length >= 3) {
+        const smooth = circularMeanDeg(headingSamples);
+        if (Math.abs(angDiff(h, smooth)) > 60) return;
+      }
+      headingSamples.push(h);
+      if (headingSamples.length > 5) headingSamples.shift();
+      compassHeading = circularMeanDeg(headingSamples);
       renderCompass();
     }
 
@@ -1749,6 +1824,7 @@
       window.removeEventListener('deviceorientation', onCompassOrientation, true);
       compassActive = false;
       compassHeading = null;
+      headingSamples = [];
     }
 
     function renderFavorites() {
