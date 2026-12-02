@@ -554,13 +554,9 @@
       background:radial-gradient(circle, #ffffff 55%, #eef2ff 100%);
       border:3px solid #2563eb; box-shadow:0 4px 16px rgba(37,99,235,.25); }
     [data-theme="dark"] .compass-dial { background:radial-gradient(circle, #1e293b 55%, #0f172a 100%); }
-    .compass-rose { position:absolute; inset:0; transition:transform .25s linear; }
-    .compass-rose span { position:absolute; font-weight:800; font-size:1.05rem; color:#334155; }
-    [data-theme="dark"] .compass-rose span { color:#e2e8f0; }
-    .compass-rose .rose-n { top:8px; left:50%; transform:translateX(-50%); color:#dc2626 !important; }
-    .compass-rose .rose-e { top:50%; right:12px; transform:translateY(-50%); }
-    .compass-rose .rose-s { bottom:8px; left:50%; transform:translateX(-50%); }
-    .compass-rose .rose-w { top:50%; left:12px; transform:translateY(-50%); }
+    .compass-ticks { position:absolute; inset:12px; border-radius:50%; border:2px dashed rgba(37,99,235,.3); }
+    .dir-car-marker { position:absolute; left:50%; top:10%; transform:translate(-50%,-50%);
+      font-size:1.7rem; z-index:3; transition:left .25s linear, top .25s linear; }
     .compass-needle { position:absolute; inset:0; transition:transform .25s linear; }
     .compass-needle .needle-arrow { position:absolute; top:30px; left:50%; transform:translateX(-50%);
       font-size:1.8rem; color:#2563eb; line-height:1; }
@@ -782,22 +778,21 @@
         </div>
       </div>
 
-      <!-- Compass (تجريبي): direction + distance to car -->
+      <!-- Direction arrow (تجريبي): arrow points to the car -->
       <div class="card compass-card" id="compassCard">
         <div class="card-header">
-          <h3 class="card-title">🧭 بوصلة</h3>
+          <h3 class="card-title">📍 اتجاه السيارة</h3>
           <span class="badge badge-blue" id="compassDistBadge">المسافة: --</span>
         </div>
         <div class="compass-dial">
-          <div class="compass-rose" id="compassRose">
-            <span class="rose-n">ش</span><span class="rose-e">ق</span><span class="rose-s">ج</span><span class="rose-w">غ</span>
-          </div>
+          <div class="compass-ticks"></div>
           <div class="compass-needle" id="compassNeedle"><div class="needle-line"></div><div class="needle-arrow">▲</div></div>
-          <div class="compass-center">🚗</div>
+          <div class="dir-car-marker" id="dirCarMarker">🚗</div>
+          <div class="compass-center">📍</div>
         </div>
         <div id="compassDirText" class="compass-dir">—</div>
-        <button class="btn btn-outline" id="compassBtn" onclick="toggleCompass()">🧭 تفعيل البوصلة</button>
-        <div id="compassStatus" class="item-meta" style="margin-top:8px;">اضغط "تفعيل البوصلة" ولفّ بموبايلك، الإبرة هتدلك على العربية.</div>
+        <button class="btn btn-outline" id="compassBtn" onclick="toggleCompass()" style="display:none;">🔄 تفعيل السهم</button>
+        <div id="compassStatus" class="item-meta" style="margin-top:8px;">لفّ بموبايلك — السهم هيفضل مشاور على العربية.</div>
       </div>
 
       <!-- Saved Parking Notes during return -->
@@ -1582,6 +1577,7 @@
           returnLine = null;
         }
         startReturnLocationTracking(target);
+        autoStartCompass();
       }, 60);
     }
 
@@ -1647,7 +1643,7 @@
        7. Favorites CRUD
        ========================================================= */
     /* =========================================================
-       6b. Compass (تجريبي): direction + distance to the car
+       6b. Direction arrow (تجريبي): arrow points to the car
        ========================================================= */
     let compassBearing = null;   // degrees from user to car (0=N)
     let compassHeading = null;   // device heading (0=N)
@@ -1678,14 +1674,18 @@
       const distBadge = document.getElementById('compassDistBadge');
       if (distBadge && compassLastDist != null) distBadge.textContent = 'المسافة: ' + formatDistance(compassLastDist);
       const needle = document.getElementById('compassNeedle');
-      const rose = document.getElementById('compassRose');
+      const marker = document.getElementById('dirCarMarker');
       const dirEl = document.getElementById('compassDirText');
       if (compassBearing == null) return;
       const rel = compassHeading == null ? compassBearing : (compassBearing - compassHeading + 360) % 360;
       if (needle) needle.style.transform = 'rotate(' + rel + 'deg)';
-      if (rose) rose.style.transform = 'rotate(' + (compassHeading == null ? 0 : -compassHeading) + 'deg)';
+      if (marker) {
+        const rad = rel * Math.PI / 180;
+        marker.style.left = (50 + 40 * Math.sin(rad)) + '%';
+        marker.style.top = (50 - 40 * Math.cos(rad)) + '%';
+      }
       if (dirEl) dirEl.textContent = compassHeading == null
-        ? 'اتجاه السيارة: ' + arabicDirectionName(compassBearing) + ' — فعّل البوصلة عشان الإبرة تلف معاك'
+        ? 'اتجاه السيارة من الشمال: ' + arabicDirectionName(compassBearing)
         : 'سيارتك باتجاه: ' + arabicDirectionName(compassBearing);
     }
 
@@ -1703,27 +1703,44 @@
       const status = document.getElementById('compassStatus');
       if (compassActive) {
         stopCompass();
-        if (btn) btn.textContent = '🧭 تفعيل البوصلة';
-        if (status) status.textContent = 'البوصلة متوقفة.';
+        if (btn) btn.textContent = '🔄 تفعيل السهم';
+        if (status) status.textContent = 'السهم متوقف.';
         return;
       }
       if (typeof DeviceOrientationEvent === 'undefined') {
-        if (status) status.textContent = '⚠️ جهازك أو متصفحك لا يدعم البوصلة، لكن الاتجاه والمسافة فوق شغالين بالـ GPS.';
+        if (status) status.textContent = '⚠️ جهازك أو متصفحك لا يدعم مستشعر الاتجاه، لكن المسافة واتجاه السيارة فوق شغالين بالـ GPS.';
         return;
       }
       try {
         if (typeof DeviceOrientationEvent.requestPermission === 'function') {
           const res = await DeviceOrientationEvent.requestPermission();
           if (res !== 'granted') {
-            if (status) status.textContent = '⚠️ تم رفض إذن البوصلة.';
+            if (status) status.textContent = '⚠️ تم رفض إذن مستشعر الاتجاه.';
             return;
           }
         }
       } catch (e) { /* continue without permission prompt */ }
       window.addEventListener('deviceorientation', onCompassOrientation, true);
       compassActive = true;
-      if (btn) btn.textContent = '⏸️ إيقاف البوصلة';
-      if (status) status.textContent = 'البوصلة شغالة — لفّ بموبايلك والإبرة هتدلك على العربية.';
+      if (btn) btn.textContent = '⏸️ إيقاف السهم';
+      if (status) status.textContent = 'السهم شغال — لفّ بموبايلك وهيفضل مشاور على العربية.';
+      renderCompass();
+    }
+
+    // Auto-start the arrow when the return view opens (Android needs no
+    // permission prompt; iPhone needs a tap, so the fallback button shows).
+    function autoStartCompass() {
+      if (compassActive) return;
+      if (typeof DeviceOrientationEvent === 'undefined') return;
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const btn = document.getElementById('compassBtn');
+        if (btn) btn.style.display = '';
+        return;
+      }
+      window.addEventListener('deviceorientation', onCompassOrientation, true);
+      compassActive = true;
+      const status = document.getElementById('compassStatus');
+      if (status) status.textContent = 'السهم شغال — لفّ بموبايلك وهيفضل مشاور على العربية.';
       renderCompass();
     }
 
