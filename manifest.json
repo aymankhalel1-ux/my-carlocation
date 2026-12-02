@@ -1,7 +1,7 @@
 {
-  "name": "أين سيارتي؟ - My Car Location",
-  "short_name": "أين سيارتي؟",
-  "description": "تطبيق PWA احترافي لحفظ موقع ركن سيارتك والعودة إليها بسهولة وإدارة الأماكن المفضلة.",
+  "name": "أين سيارتي؟ (تجريبي) - My Car Location",
+  "short_name": "سيارتي تجريبي",
+  "description": "نسخة تجريبية من تطبيق أين سيارتي؟ — للتعديل والتجربة دون التأثير على النسخة الأصلية.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
@@ -11,6 +11,12 @@
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "./icon-192.png",
       "sizes": "192x192",

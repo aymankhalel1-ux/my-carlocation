@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>أين سيارتي؟ — My Car Location</title>
+  <title>أين سيارتي؟ (تجريبي) — My Car Location</title>
   <meta name="description" content="تطبيق ويب تقدمي احترافي لحفظ مكان ركن سيارتك والعودة إليها بسهولة وحفظ الأماكن المفضلة." />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -547,7 +547,28 @@
       font-weight: 800;
       margin-bottom: 12px;
     }
-  </style>
+  
+    /* ==================== Compass (تجريبي) ==================== */
+    .compass-card { text-align:center; }
+    .compass-dial { position:relative; width:220px; height:220px; margin:12px auto 6px; border-radius:50%;
+      background:radial-gradient(circle, #ffffff 55%, #eef2ff 100%);
+      border:3px solid #2563eb; box-shadow:0 4px 16px rgba(37,99,235,.25); }
+    [data-theme="dark"] .compass-dial { background:radial-gradient(circle, #1e293b 55%, #0f172a 100%); }
+    .compass-rose { position:absolute; inset:0; transition:transform .25s linear; }
+    .compass-rose span { position:absolute; font-weight:800; font-size:1.05rem; color:#334155; }
+    [data-theme="dark"] .compass-rose span { color:#e2e8f0; }
+    .compass-rose .rose-n { top:8px; left:50%; transform:translateX(-50%); color:#dc2626 !important; }
+    .compass-rose .rose-e { top:50%; right:12px; transform:translateY(-50%); }
+    .compass-rose .rose-s { bottom:8px; left:50%; transform:translateX(-50%); }
+    .compass-rose .rose-w { top:50%; left:12px; transform:translateY(-50%); }
+    .compass-needle { position:absolute; inset:0; transition:transform .25s linear; }
+    .compass-needle .needle-arrow { position:absolute; top:30px; left:50%; transform:translateX(-50%);
+      font-size:1.8rem; color:#2563eb; line-height:1; }
+    .compass-needle .needle-line { position:absolute; top:52px; bottom:52px; left:50%; width:3px;
+      transform:translateX(-50%); background:linear-gradient(#2563eb, rgba(37,99,235,.15)); border-radius:2px; }
+    .compass-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:1.7rem; }
+    .compass-dir { font-weight:700; margin:6px 0 10px; }
+</style>
 </head>
 <body>
 
@@ -556,7 +577,7 @@
     <div class="brand">
       <div class="brand-icon">🚗</div>
       <div>
-        <div class="brand-title">أين سيارتي؟</div>
+        <div class="brand-title">أين سيارتي؟ 🧪</div>
         <div class="brand-sub">My Car Location</div>
       </div>
     </div>
@@ -656,7 +677,7 @@
 
         <div id="saveMap" class="map-box"></div>
         <p style="font-size:0.78rem; color:var(--text-muted); margin:7px 0 14px;">
-          💡 يمكنك سحب الدبوس أو الضغط على أي نقطة في الخريطة لتعديل موقع السيارة يدويًا بدقة.
+          💡 جوه المول أو الجراج الـ GPS بيضعف — اسحب الدبوس أو اضغط على مكان العربية على الخريطة، واكتب الدور ورقم الموقف، وده أدق من الـ GPS جوه المبنى. النقطة الزرقاء على الخريطة هي موقعك الحالي حسب GPS، والدبوس هو مكان العربية.
         </p>
 
         <div class="form-group">
@@ -759,6 +780,24 @@
             🧭 فتح الملاحة عبر Waze
           </a>
         </div>
+      </div>
+
+      <!-- Compass (تجريبي): direction + distance to car -->
+      <div class="card compass-card" id="compassCard">
+        <div class="card-header">
+          <h3 class="card-title">🧭 بوصلة</h3>
+          <span class="badge badge-blue" id="compassDistBadge">المسافة: --</span>
+        </div>
+        <div class="compass-dial">
+          <div class="compass-rose" id="compassRose">
+            <span class="rose-n">ش</span><span class="rose-e">ق</span><span class="rose-s">ج</span><span class="rose-w">غ</span>
+          </div>
+          <div class="compass-needle" id="compassNeedle"><div class="needle-line"></div><div class="needle-arrow">▲</div></div>
+          <div class="compass-center">🚗</div>
+        </div>
+        <div id="compassDirText" class="compass-dir">—</div>
+        <button class="btn btn-outline" id="compassBtn" onclick="toggleCompass()">🧭 تفعيل البوصلة</button>
+        <div id="compassStatus" class="item-meta" style="margin-top:8px;">اضغط "تفعيل البوصلة" ولفّ بموبايلك، الإبرة هتدلك على العربية.</div>
       </div>
 
       <!-- Saved Parking Notes during return -->
@@ -1014,6 +1053,7 @@
     // Maps & GPS Watchers
     let homeMiniMap = null;
     let saveMap = null, saveMarker = null;
+    let myLocationMarker = null, myLocationCircle = null;
     let returnMap = null, returnCarMarker = null, returnUserMarker = null, returnLine = null;
     let favMap = null, favMarker = null;
     let returnWatchId = null;
@@ -1103,6 +1143,55 @@
       });
     }
 
+    // قراءات GPS متعددة ويُحتفظ بأدق قراءة (الأقل ± متر) — أدق من قراءة واحدة،
+    // خصوصًا عند حدود المباني والمواقف المفتوحة. جوه المول نفسه الـ GPS ضعيف
+    // بطبيعته، فالضبط اليدوي للدبوس يبقى هو الأدق هناك.
+    function getBestGPS(onProgress, maxWaitMs = 12000) {
+      return new Promise((resolve, reject) => {
+        if (!('geolocation' in navigator)) {
+          reject({ code: 0, message: 'متصفحك لا يدعم تحديد الموقع الجغرافي (GPS).' });
+          return;
+        }
+        let best = null;
+        let fixes = 0;
+        let done = false;
+        const finish = (result, err) => {
+          if (done) return;
+          done = true;
+          navigator.geolocation.clearWatch(watchId);
+          clearTimeout(timer);
+          if (result) resolve(result);
+          else reject(err || { code: 2, message: 'تعذر تحديد موقعك الحالي.' });
+        };
+        const timer = setTimeout(() => finish(best, best ? null : { code: 3, message: 'انتهت مهلة تحديد الموقع بسبب ضعف الإشارة. يمكنك المحاولة مجددًا أو سحب الدبوس يدويًا على الخريطة.' }), maxWaitMs);
+        const watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            fixes += 1;
+            const fix = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: Math.round(pos.coords.accuracy)
+            };
+            if (!best || fix.accuracy < best.accuracy) best = fix;
+            if (typeof onProgress === 'function') onProgress(best, fixes);
+            if (best.accuracy <= 8) finish(best); // دقة ممتازة — لا داعي للانتظار أكثر
+          },
+          (err) => {
+            // إذا لم تصل أي قراءة أصلًا، نفشل فورًا؛ وإلا نكتفي بأفضل قراءة وصلت
+            if (!best) {
+              let msg = 'تعذر تحديد موقعك الحالي.';
+              if (err.code === 1) msg = 'تم رفض إذن الوصول للموقع. يرجى السماح بصلاحية الموقع من إعدادات المتصفح.';
+              else if (err.code === 2) msg = 'إشارة الـ GPS غير متاحة حاليًا. تأكد من تفعيل الموقع (Location) في هاتفك أو حدد موقعك يدويًا على الخريطة.';
+              finish(null, { code: err.code, message: msg });
+            } else {
+              finish(best);
+            }
+          },
+          { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 }
+        );
+      });
+    }
+
     function openPhotoModal(src) {
       document.getElementById('photoModalImg').src = src;
       document.getElementById('photoModal').classList.add('show');
@@ -1125,6 +1214,7 @@
         navigator.geolocation.clearWatch(returnWatchId);
         returnWatchId = null;
       }
+      if (name !== 'return') stopCompass();
 
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       const target = document.getElementById(`view-${name}`);
@@ -1297,37 +1387,86 @@
         const pos = saveMarker.getLatLng();
         draftCoords.lat = pos.lat;
         draftCoords.lng = pos.lng;
+        draftCoords.accuracy = null; // موقع يدوي — لا نعرض دقة GPS قديمة
+        updateAccuracyBadge();
         showToast('تم تعديل موقع الدبوس يدويًا ✓');
       });
 
       saveMap.on('click', (e) => {
         draftCoords.lat = e.latlng.lat;
         draftCoords.lng = e.latlng.lng;
+        draftCoords.accuracy = null; // موقع يدوي — لا نعرض دقة GPS قديمة
         saveMarker.setLatLng(e.latlng);
+        updateAccuracyBadge();
       });
+    }
+
+    function gpsQualityInfo(accuracy) {
+      if (accuracy === null || accuracy === undefined) return { label: 'موقع يدوي على الخريطة', cls: 'badge-amber' };
+      if (accuracy > 50) return { label: 'ضعيفة', cls: 'badge-red' };
+      if (accuracy > 20) return { label: 'متوسطة', cls: 'badge-amber' };
+      return { label: 'ممتازة', cls: 'badge-green' };
+    }
+
+    function updateAccuracyBadge() {
+      const accBadge = document.getElementById('gpsAccuracyBadge');
+      if (draftCoords.accuracy === null || draftCoords.accuracy === undefined) {
+        accBadge.className = 'badge badge-amber';
+        accBadge.textContent = '📍 موقع يدوي على الخريطة';
+        return;
+      }
+      const q = gpsQualityInfo(draftCoords.accuracy);
+      accBadge.className = `badge ${q.cls}`;
+      accBadge.textContent = `الدقة: ± ${draftCoords.accuracy} متر (${q.label})`;
+    }
+
+    // نقطة زرقاء = موقعك الحالي حسب GPS، والدائرة حولها = هامش الخطأ.
+    // الدبوس = مكان السيارة. لو النقطة الزرقاء بعيدة عن الدبوس، فالـ GPS
+    // هو اللي مش مظبوط وقتها (أو المكان المحفوظ قديم) — اسحب الدبوس لمكان العربية.
+    function updateMyLocationDot(pos) {
+      if (typeof L === 'undefined' || !saveMap) return;
+      const ll = [pos.lat, pos.lng];
+      if (!myLocationMarker) {
+        myLocationMarker = L.circleMarker(ll, { radius: 8, color: '#ffffff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).addTo(saveMap);
+        myLocationCircle = L.circle(ll, { radius: pos.accuracy || 50, color: '#2563eb', weight: 1, fillOpacity: 0.12 }).addTo(saveMap);
+        myLocationMarker.bindPopup('📍 موقعك الحالي (GPS)');
+      } else {
+        myLocationMarker.setLatLng(ll);
+        myLocationCircle.setLatLng(ll);
+        myLocationCircle.setRadius(pos.accuracy || 50);
+      }
     }
 
     async function detectSaveGPS() {
       const box = document.getElementById('gpsStatusBox');
-      const accBadge = document.getElementById('gpsAccuracyBadge');
       box.className = 'alert-box alert-info';
-      box.textContent = '🛰️ جاري تحديد موقعك الحالي بدقة عالية عبر GPS...';
+      box.textContent = '🛰️ جاري تحديد موقعك عبر GPS — نلتقط عدة قراءات ونحتفظ بأدقها...';
 
       try {
-        const pos = await getGPS();
+        const pos = await getBestGPS((best, fixes) => {
+          draftCoords = best;
+          initSaveMap(best.lat, best.lng);
+          updateMyLocationDot(best);
+          updateAccuracyBadge();
+          box.textContent = `🛰️ جاري تحسين الدقة... قراءة ${fixes} — أفضل دقة حتى الآن ± ${best.accuracy} متر.`;
+        });
         draftCoords = pos;
         initSaveMap(pos.lat, pos.lng);
+        updateMyLocationDot(pos);
+        updateAccuracyBadge();
 
-        let quality = 'ممتازة';
-        let badgeCls = 'badge-green';
-        if (pos.accuracy > 50) { quality = 'ضعيفة (يُفضّل ضبط الدبوس يدويًا)'; badgeCls = 'badge-red'; }
-        else if (pos.accuracy > 20) { quality = 'متوسطة'; badgeCls = 'badge-amber'; }
-
-        accBadge.className = `badge ${badgeCls}`;
-        accBadge.textContent = `الدقة: ± ${pos.accuracy} متر (${quality})`;
-        box.className = 'alert-box alert-info';
-        box.textContent = `✅ تم التقاط الإحداثيات (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}).`;
+        if (pos.accuracy >= 500) {
+          box.className = 'alert-box alert-danger';
+          box.textContent = `⚠️ الدقة ± ${pos.accuracy} متر — دي دقة "الموقع التقريبي" مش GPS دقيق. المتصفح واخد إذن موقع تقريبي بس، فمكانه ممكن يبعد كيلومترات عن مكانك الحقيقي. الحل: إعدادات الموبايل ← التطبيقات ← Chrome (المتصفح اللي بتفتح منه التطبيق) ← الأذونات ← الموقع ← فعّل "استخدام الموقع الدقيق" (Use precise location)، وتأكد إن الموقع شغال في الموبايل. ولحد ما يتظبط، اسحب الدبوس لمكان العربية على الخريطة.`;
+        } else if (pos.accuracy > 25) {
+          box.className = 'alert-box alert-warning';
+          box.textContent = `⚠️ الدقة ضعيفة (± ${pos.accuracy} متر) — غالبًا أنت جوه مبنى (مول / جراج) والـ GPS لا يعمل بدقة هناك. اسحب الدبوس على الخريطة لمكان العربية بالظبط، واكتب الدور ورقم الموقف.`;
+        } else {
+          box.className = 'alert-box alert-info';
+          box.textContent = `✅ تم التقاط الإحداثيات (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}) بأفضل دقة متاحة.`;
+        }
       } catch (err) {
+        const accBadge = document.getElementById('gpsAccuracyBadge');
         accBadge.className = 'badge badge-red';
         accBadge.textContent = 'GPS غير متاح';
         box.className = 'alert-box alert-danger';
@@ -1471,6 +1610,7 @@
           const dist = calcDistanceMeters(uLat, uLng, target.lat, target.lng);
           distEl.textContent = formatDistance(dist);
           walkEl.textContent = formatWalkTime(dist);
+          updateCompassTarget(uLat, uLng, target, dist);
           alertEl.style.display = 'none';
 
           if (returnMap && typeof L !== 'undefined') {
@@ -1506,6 +1646,94 @@
     /* =========================================================
        7. Favorites CRUD
        ========================================================= */
+    /* =========================================================
+       6b. Compass (تجريبي): direction + distance to the car
+       ========================================================= */
+    let compassBearing = null;   // degrees from user to car (0=N)
+    let compassHeading = null;   // device heading (0=N)
+    let compassActive = false;
+    let compassLastDist = null;
+
+    function calcBearing(lat1, lon1, lat2, lon2) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLon = toRad(lon2 - lon1);
+      const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+        Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function arabicDirectionName(deg) {
+      const names = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+      return names[Math.round(deg / 45) % 8];
+    }
+
+    function updateCompassTarget(uLat, uLng, target, dist) {
+      compassBearing = calcBearing(uLat, uLng, target.lat, target.lng);
+      compassLastDist = dist;
+      renderCompass();
+    }
+
+    function renderCompass() {
+      const distBadge = document.getElementById('compassDistBadge');
+      if (distBadge && compassLastDist != null) distBadge.textContent = 'المسافة: ' + formatDistance(compassLastDist);
+      const needle = document.getElementById('compassNeedle');
+      const rose = document.getElementById('compassRose');
+      const dirEl = document.getElementById('compassDirText');
+      if (compassBearing == null) return;
+      const rel = compassHeading == null ? compassBearing : (compassBearing - compassHeading + 360) % 360;
+      if (needle) needle.style.transform = 'rotate(' + rel + 'deg)';
+      if (rose) rose.style.transform = 'rotate(' + (compassHeading == null ? 0 : -compassHeading) + 'deg)';
+      if (dirEl) dirEl.textContent = compassHeading == null
+        ? 'اتجاه السيارة: ' + arabicDirectionName(compassBearing) + ' — فعّل البوصلة عشان الإبرة تلف معاك'
+        : 'سيارتك باتجاه: ' + arabicDirectionName(compassBearing);
+    }
+
+    function onCompassOrientation(ev) {
+      let h = null;
+      if (typeof ev.webkitCompassHeading === 'number') h = ev.webkitCompassHeading;
+      else if (typeof ev.alpha === 'number') h = (360 - ev.alpha) % 360;
+      if (h == null || isNaN(h)) return;
+      compassHeading = h;
+      renderCompass();
+    }
+
+    async function toggleCompass() {
+      const btn = document.getElementById('compassBtn');
+      const status = document.getElementById('compassStatus');
+      if (compassActive) {
+        stopCompass();
+        if (btn) btn.textContent = '🧭 تفعيل البوصلة';
+        if (status) status.textContent = 'البوصلة متوقفة.';
+        return;
+      }
+      if (typeof DeviceOrientationEvent === 'undefined') {
+        if (status) status.textContent = '⚠️ جهازك أو متصفحك لا يدعم البوصلة، لكن الاتجاه والمسافة فوق شغالين بالـ GPS.';
+        return;
+      }
+      try {
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res !== 'granted') {
+            if (status) status.textContent = '⚠️ تم رفض إذن البوصلة.';
+            return;
+          }
+        }
+      } catch (e) { /* continue without permission prompt */ }
+      window.addEventListener('deviceorientation', onCompassOrientation, true);
+      compassActive = true;
+      if (btn) btn.textContent = '⏸️ إيقاف البوصلة';
+      if (status) status.textContent = 'البوصلة شغالة — لفّ بموبايلك والإبرة هتدلك على العربية.';
+      renderCompass();
+    }
+
+    function stopCompass() {
+      if (!compassActive) return;
+      window.removeEventListener('deviceorientation', onCompassOrientation, true);
+      compassActive = false;
+      compassHeading = null;
+    }
+
     function renderFavorites() {
       const list = document.getElementById('favoritesList');
       if (!favoriteItems.length) {

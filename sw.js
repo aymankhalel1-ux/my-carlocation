@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-car-location-v1';
+const CACHE_NAME = 'my-car-location-test-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -41,6 +41,23 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Network-first for pages so app updates always reach the phone;
+  // if offline, fall back to the cached copy.
+  if (req.mode === 'navigate' || url.pathname.endsWith('index.html')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
     );
     return;
   }
