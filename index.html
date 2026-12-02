@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>أين سيارتي؟ (تجريبي) — My Car Location</title>
-  <meta name="description" content="تطبيق ويب تقدمي احترافي لحفظ مكان ركن سيارتك والعودة إليها بسهولة وحفظ الأماكن المفضلة." />
+  <title>Where's My Car? (Beta) — My Car Location</title>
+  <meta name="description" content="A professional progressive web app to save your parking spot, find your way back to your car, and keep your favorite places." />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="أين سيارتي؟" />
+  <meta name="apple-mobile-web-app-title" content="Where's My Car?" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -564,6 +564,9 @@
       transform:translateX(-50%); background:linear-gradient(#2563eb, rgba(37,99,235,.15)); border-radius:2px; }
     .compass-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:1.7rem; }
     .compass-dir { font-weight:700; margin:6px 0 10px; }
+    /* Language toggle: active language button */
+    .item-actions .btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
 </style>
 </head>
 <body>
@@ -573,18 +576,19 @@
     <div class="brand">
       <div class="brand-icon">🚗</div>
       <div>
-        <div class="brand-title">أين سيارتي؟ 🧪</div>
+        <div class="brand-title" data-i18n="appTitle">أين سيارتي؟ 🧪</div>
         <div class="brand-sub">My Car Location</div>
       </div>
     </div>
     <div class="header-actions">
-      <button class="icon-btn" id="installHeaderBtn" title="تثبيت التطبيق" style="display:none;">📲</button>
-      <button class="icon-btn" id="themeToggleBtn" title="تبديل الوضع الليلي والنهاري">🌙</button>
+      <button class="icon-btn" id="installHeaderBtn" data-i18n-title="installBtn" title="تثبيت التطبيق" style="display:none;">📲</button>
+      <button class="icon-btn" id="themeToggleBtn" data-i18n-title="themeBtn" title="تبديل الوضع الليلي والنهاري">🌙</button>
+      <button class="icon-btn" id="langToggleBtn" title="Language / اللغة" onclick="toggleLang()" style="width:auto; padding:0 10px; font-size:0.8rem; font-weight:700;">🌐 عربي</button>
     </div>
   </header>
 
   <!-- Offline Status Banner -->
-  <div id="offlineBanner" class="status-banner offline">
+  <div id="offlineBanner" class="status-banner offline" data-i18n="offlineBanner">
     📡 أنت تعمل الآن دون إنترنت — بياناتك المحفوظة متاحة محليًا، وقد لا تظهر صور الخريطة حتى يعود الاتصال.
   </div>
 
@@ -599,25 +603,25 @@
 
       <!-- Smart Arrival Reminder Banner (shown when moved > 200m from last spot) -->
       <div id="smartArrivalBanner" class="alert-box alert-info" style="display:none;">
-        <div>💡 يبدو أنك وصلت إلى مكان جديد! هل تريد حفظ مكان سيارتك الآن؟</div>
+        <div data-i18n="arrivalTitle">💡 يبدو أنك وصلت إلى مكان جديد! هل تريد حفظ مكان سيارتك الآن؟</div>
         <div style="margin-top:8px; display:flex; gap:8px;">
-          <button class="btn btn-primary btn-sm" onclick="openSaveCarView()">📍 احفظ الآن</button>
-          <button class="btn btn-outline btn-sm" onclick="dismissArrivalBanner()">لاحقًا</button>
+          <button class="btn btn-primary btn-sm" data-i18n="arrivalSave" onclick="openSaveCarView()">📍 احفظ الآن</button>
+          <button class="btn btn-outline btn-sm" data-i18n="arrivalLater" onclick="dismissArrivalBanner()">لاحقًا</button>
         </div>
       </div>
 
       <!-- Active Parking Timer -->
       <div id="activeTimerBanner" class="timer-pill" style="display:none;">
-        <span>⏱️ تذكير الركن: <span id="timerCountdown">--:--</span></span>
-        <button class="btn btn-danger btn-sm" onclick="cancelParkingTimer()">إلغاء</button>
+        <span><span data-i18n="timerReminder">⏱️ تذكير الركن: </span><span id="timerCountdown">--:--</span></span>
+        <button class="btn btn-danger btn-sm" data-i18n="cancel" onclick="cancelParkingTimer()">إلغاء</button>
       </div>
 
       <!-- Main Hero Buttons -->
       <div class="hero-actions">
-        <button class="btn btn-hero-save" onclick="openSaveCarView()">
+        <button class="btn btn-hero-save" data-i18n="heroSave" onclick="openSaveCarView()">
           📍 احفظ مكان سيارتي
         </button>
-        <button class="btn btn-hero-return" id="homeReturnBtn" onclick="openReturnCarView()">
+        <button class="btn btn-hero-return" id="homeReturnBtn" data-i18n="heroReturn" onclick="openReturnCarView()">
           🚗 ارجع إلى سيارتي
         </button>
       </div>
@@ -625,11 +629,11 @@
       <!-- Last Saved Car Card -->
       <div class="card" id="lastCarCard">
         <div class="card-header">
-          <h2 class="card-title">🚘 آخر موقع محفوظ للسيارة</h2>
+          <h2 class="card-title" data-i18n="lastCarTitle">🚘 آخر موقع محفوظ للسيارة</h2>
           <span id="homeDistanceBadge" class="badge badge-blue" style="display:none;">--</span>
         </div>
         <div id="lastCarContent">
-          <div class="alert-box alert-warning">
+          <div class="alert-box alert-warning" data-i18n="noSaved">
             ⚠️ لا يوجد موقع محفوظ للسيارة حاليًا. اضغط على «📍 احفظ مكان سيارتي» عند الركن لتسجيل موقعها فورًا.
           </div>
         </div>
@@ -638,8 +642,8 @@
       <!-- Quick Favorites Preview -->
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">⭐ الأماكن المفضلة</h2>
-          <button class="btn btn-outline btn-sm" onclick="switchView('favorites')">عرض الكل</button>
+          <h2 class="card-title" data-i18n="favPreviewTitle">⭐ الأماكن المفضلة</h2>
+          <button class="btn btn-outline btn-sm" data-i18n="showAll" onclick="switchView('favorites')">عرض الكل</button>
         </div>
         <div id="homeFavoritesPreview"></div>
       </div>
@@ -647,8 +651,8 @@
       <!-- Quick Recent History Preview -->
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">🕒 أحدث المواقف</h2>
-          <button class="btn btn-outline btn-sm" onclick="switchView('history')">السجل الكامل</button>
+          <h2 class="card-title" data-i18n="recentTitle">🕒 أحدث المواقف</h2>
+          <button class="btn btn-outline btn-sm" data-i18n="fullHistory" onclick="switchView('history')">السجل الكامل</button>
         </div>
         <div id="homeHistoryPreview"></div>
       </div>
@@ -658,65 +662,65 @@
     <section id="view-save" class="view">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">📍 حفظ مكان سيارتي</h2>
-          <button class="btn btn-outline btn-sm" onclick="switchView('home')">رجوع</button>
+          <h2 class="card-title" data-i18n="saveTitle">📍 حفظ مكان سيارتي</h2>
+          <button class="btn btn-outline btn-sm" onclick="switchView('home')" data-i18n="back">رجوع</button>
         </div>
 
-        <div id="gpsStatusBox" class="alert-box alert-info">
+        <div id="gpsStatusBox" class="alert-box alert-info" data-i18n="gpsLocating">
           🛰️ جاري تحديد موقعك الحالي عبر GPS...
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
           <span id="gpsAccuracyBadge" class="badge badge-blue">الدقة: --</span>
-          <button class="btn btn-outline btn-sm" onclick="detectSaveGPS()">🔄 تحديث GPS</button>
+          <button class="btn btn-outline btn-sm" data-i18n="updateGps" onclick="detectSaveGPS()">🔄 تحديث GPS</button>
         </div>
 
         <div id="saveMap" class="map-box"></div>
-        <p style="font-size:0.78rem; color:var(--text-muted); margin:7px 0 14px;">
+        <p style="font-size:0.78rem; color:var(--text-muted); margin:7px 0 14px;" data-i18n="mapHint">
           💡 جوه المول أو الجراج الـ GPS بيضعف — اسحب الدبوس أو اضغط على مكان العربية على الخريطة، واكتب الدور ورقم الموقف، وده أدق من الـ GPS جوه المبنى. النقطة الزرقاء على الخريطة هي موقعك الحالي حسب GPS، والدبوس هو مكان العربية.
         </p>
 
         <div class="form-group">
-          <label class="form-label" for="carPlaceName">اسم المكان (مول، شارع، جراج...)</label>
-          <input type="text" id="carPlaceName" class="form-control" placeholder="مثال: سيتي ستارز / شارع عباس العقاد" />
+          <label class="form-label" for="carPlaceName" data-i18n="placeLabel">اسم المكان (مول، شارع، جراج...)</label>
+          <input type="text" id="carPlaceName" class="form-control" data-i18n-ph="placePh" placeholder="مثال: سيتي ستارز / شارع عباس العقاد" />
         </div>
 
         <div class="form-group">
-          <label class="form-label">رقم الدور</label>
+          <label class="form-label" data-i18n="floorLabel">رقم الدور</label>
           <div class="chips-row" id="floorChips">
             <button type="button" class="chip" data-floor="B1">B1</button>
             <button type="button" class="chip" data-floor="B2">B2</button>
             <button type="button" class="chip" data-floor="B3">B3</button>
-            <button type="button" class="chip" data-floor="الأرضي">الأرضي</button>
-            <button type="button" class="chip" data-floor="الأول">الأول</button>
-            <button type="button" class="chip" data-floor="الثاني">الثاني</button>
-            <button type="button" class="chip" data-floor="السطح">السطح</button>
+            <button type="button" class="chip" data-floor="الأرضي" data-i18n="floorGround">الأرضي</button>
+            <button type="button" class="chip" data-floor="الأول" data-i18n="floorFirst">الأول</button>
+            <button type="button" class="chip" data-floor="الثاني" data-i18n="floorSecond">الثاني</button>
+            <button type="button" class="chip" data-floor="السطح" data-i18n="floorRoof">السطح</button>
           </div>
-          <input type="text" id="carFloorCustom" class="form-control" style="margin-top:8px;" placeholder="أو اكتب الدور يدويًا..." />
+          <input type="text" id="carFloorCustom" class="form-control" style="margin-top:8px;" data-i18n-ph="floorCustomPh" placeholder="أو اكتب الدور يدويًا..." />
         </div>
 
         <div class="form-row-2">
           <div class="form-group">
-            <label class="form-label" for="carZone">القطاع / المنطقة</label>
-            <input type="text" id="carZone" class="form-control" placeholder="مثال: القطاع الأزرق / A" />
+            <label class="form-label" for="carZone" data-i18n="zoneLabel">القطاع / المنطقة</label>
+            <input type="text" id="carZone" class="form-control" data-i18n-ph="zonePh" placeholder="مثال: القطاع الأزرق / A" />
           </div>
           <div class="form-group">
-            <label class="form-label" for="carSpot">رقم الموقف / العمود</label>
-            <input type="text" id="carSpot" class="form-control" placeholder="مثال: 42" />
+            <label class="form-label" for="carSpot" data-i18n="spotLabel">رقم الموقف / العمود</label>
+            <input type="text" id="carSpot" class="form-control" data-i18n-ph="spotPh" placeholder="مثال: 42" />
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="carNotes">ملاحظات إضافية</label>
-          <textarea id="carNotes" class="form-control" rows="2" placeholder="مثال: بجانب بوابة 3 أو المصعد الشرقي"></textarea>
+          <label class="form-label" for="carNotes" data-i18n="notesLabel">ملاحظات إضافية</label>
+          <textarea id="carNotes" class="form-control" rows="2" data-i18n-ph="notesPh" placeholder="مثال: بجانب بوابة 3 أو المصعد الشرقي"></textarea>
         </div>
 
         <div class="form-group">
-          <label class="form-label">📷 صورة لمكان السيارة أو العمود القريب</label>
+          <label class="form-label" data-i18n="photoLabel">📷 صورة لمكان السيارة أو العمود القريب</label>
           <input type="file" id="carPhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoSelected(event)" />
           <div style="display:flex; gap:8px;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('carPhotoInput').click()">📷 التقاط / اختيار صورة</button>
-            <button type="button" class="btn btn-danger btn-sm" id="removePhotoBtn" style="display:none;" onclick="clearSelectedPhoto()">🗑️ إزالة الصورة</button>
+            <button type="button" class="btn btn-outline btn-sm" data-i18n="photoBtn" onclick="document.getElementById('carPhotoInput').click()">📷 التقاط / اختيار صورة</button>
+            <button type="button" class="btn btn-danger btn-sm" id="removePhotoBtn" data-i18n="removePhoto" style="display:none;" onclick="clearSelectedPhoto()">🗑️ إزالة الصورة</button>
           </div>
           <div id="photoPreviewWrap" class="photo-preview-wrap">
             <img id="photoPreviewImg" class="photo-preview" alt="صورة مكان الركن" />
@@ -724,17 +728,17 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">⏱️ تذكير ذكي بوقت الركن (اختياري)</label>
+          <label class="form-label" data-i18n="timerLabel">⏱️ تذكير ذكي بوقت الركن (اختياري)</label>
           <select id="parkingTimerSelect" class="form-control">
-            <option value="0">بدون تذكير</option>
-            <option value="30">بعد 30 دقيقة</option>
-            <option value="60">بعد ساعة</option>
-            <option value="120">بعد ساعتين</option>
-            <option value="180">بعد 3 ساعات</option>
+            <option value="0" data-i18n="timerNone">بدون تذكير</option>
+            <option value="30" data-i18n="timer30">بعد 30 دقيقة</option>
+            <option value="60" data-i18n="timer60">بعد ساعة</option>
+            <option value="120" data-i18n="timer120">بعد ساعتين</option>
+            <option value="180" data-i18n="timer180">بعد 3 ساعات</option>
           </select>
         </div>
 
-        <button class="btn btn-hero-save btn-block" onclick="saveCarLocation()">
+        <button class="btn btn-hero-save btn-block" data-i18n="saveBtn" onclick="saveCarLocation()">
           💾 حفظ موقع السيارة الآن
         </button>
       </div>
@@ -744,8 +748,8 @@
     <section id="view-return" class="view">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">🚗 العودة إلى سيارتي</h2>
-          <button class="btn btn-outline btn-sm" onclick="switchView('home')">رجوع</button>
+          <h2 class="card-title" data-i18n="returnTitle">🚗 العودة إلى سيارتي</h2>
+          <button class="btn btn-outline btn-sm" onclick="switchView('home')" data-i18n="back">رجوع</button>
         </div>
 
         <div id="returnGpsAlert" class="alert-box alert-info" style="display:none;"></div>
@@ -753,26 +757,26 @@
         <div class="distance-hero">
           <div>
             <div class="distance-val" id="returnDistanceVal">--</div>
-            <div class="distance-lbl">المسافة التقريبية</div>
+            <div class="distance-lbl" data-i18n="distLbl">المسافة التقريبية</div>
           </div>
           <div>
             <div class="distance-val" id="returnWalkVal">--</div>
-            <div class="distance-lbl">وقت المشي المتوقع</div>
+            <div class="distance-lbl" data-i18n="walkLbl">وقت المشي المتوقع</div>
           </div>
         </div>
 
         <div id="returnMap" class="map-box tall"></div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
-          <a id="gmapsWalkBtn" href="#" target="_blank" rel="noopener" class="btn btn-primary">
+          <a id="gmapsWalkBtn" href="#" target="_blank" rel="noopener" class="btn btn-primary" data-i18n="walkBtn">
             🚶 مشي (Google Maps)
           </a>
-          <a id="gmapsDriveBtn" href="#" target="_blank" rel="noopener" class="btn btn-success">
+          <a id="gmapsDriveBtn" href="#" target="_blank" rel="noopener" class="btn btn-success" data-i18n="driveBtn">
             🗺️ قيادة (Google Maps)
           </a>
         </div>
         <div style="margin-top:10px;">
-          <a id="wazeNavBtn" href="#" target="_blank" rel="noopener" class="btn btn-waze btn-block">
+          <a id="wazeNavBtn" href="#" target="_blank" rel="noopener" class="btn btn-waze btn-block" data-i18n="wazeBtn">
             🧭 فتح الملاحة عبر Waze
           </a>
         </div>
@@ -781,7 +785,7 @@
       <!-- Direction arrow (تجريبي): arrow points to the car -->
       <div class="card compass-card" id="compassCard">
         <div class="card-header">
-          <h3 class="card-title">📍 اتجاه السيارة</h3>
+          <h3 class="card-title" data-i18n="arrowTitle">📍 اتجاه السيارة</h3>
           <span class="badge badge-blue" id="compassDistBadge">المسافة: --</span>
         </div>
         <div class="compass-dial">
@@ -792,13 +796,13 @@
         </div>
         <div id="compassDirText" class="compass-dir">—</div>
         <div id="compassAccText" class="item-meta" style="margin-top:2px;">دقة الموقع: --</div>
-        <button class="btn btn-outline" id="compassBtn" onclick="toggleCompass()" style="display:none;">🔄 تفعيل السهم</button>
-        <div id="compassStatus" class="item-meta" style="margin-top:8px;">لفّ بموبايلك — السهم هيفضل مشاور على العربية.</div>
+        <button class="btn btn-outline" id="compassBtn" data-i18n="arrowBtn" onclick="toggleCompass()" style="display:none;">🔄 تفعيل السهم</button>
+        <div id="compassStatus" class="item-meta" style="margin-top:8px;" data-i18n="arrowStatus">لفّ بموبايلك — السهم هيفضل مشاور على العربية.</div>
       </div>
 
       <!-- Saved Parking Notes during return -->
       <div class="card" id="returnDetailsCard">
-        <h3 class="card-title" style="margin-bottom:10px;">📋 تفاصيل وملاحظات الركن</h3>
+        <h3 class="card-title" style="margin-bottom:10px;" data-i18n="returnDetailsTitle">📋 تفاصيل وملاحظات الركن</h3>
         <div id="returnDetailsContent"></div>
       </div>
     </section>
@@ -807,11 +811,11 @@
     <section id="view-favorites" class="view">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">⭐ الأماكن المفضلة</h2>
-          <button class="btn btn-primary btn-sm" onclick="openFavoriteModal()">➕ إضافة مكان</button>
+          <h2 class="card-title" data-i18n="favTitle">⭐ الأماكن المفضلة</h2>
+          <button class="btn btn-primary btn-sm" data-i18n="favAdd" onclick="openFavoriteModal()">➕ إضافة مكان</button>
         </div>
         <p style="font-size:0.83rem; color:var(--text-muted); margin-top:0;">
-          احفظ أماكنك المهمة (البيت، العمل، بيت أختي...) للوصول إليها بضغطة واحدة عبر الخرائط.
+          <span data-i18n="favDesc">احفظ أماكنك المهمة (البيت، العمل، بيت أختي...) للوصول إليها بضغطة واحدة عبر الخرائط.</span>
         </p>
         <div id="favoritesList"></div>
       </div>
@@ -821,18 +825,18 @@
     <section id="view-history" class="view">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">🕒 سجل مواقف السيارة</h2>
-          <button class="btn btn-danger btn-sm" onclick="clearAllHistory()">🗑️ مسح السجل</button>
+          <h2 class="card-title" data-i18n="histTitle">🕒 سجل مواقف السيارة</h2>
+          <button class="btn btn-danger btn-sm" data-i18n="histClear" onclick="clearAllHistory()">🗑️ مسح السجل</button>
         </div>
 
         <div class="form-group">
-          <input type="search" id="historySearchInput" class="form-control" placeholder="🔍 ابحث باسم المكان أو القطاع أو الملاحظات..." oninput="renderHistory()" />
+          <input type="search" id="historySearchInput" class="form-control" data-i18n-ph="histSearchPh" placeholder="🔍 ابحث باسم المكان أو القطاع أو الملاحظات..." oninput="renderHistory()" />
         </div>
 
         <div class="chips-row" style="margin-bottom:14px;" id="historyFilterChips">
-          <button class="chip active" data-filter="all" onclick="setHistoryFilter('all', this)">الكل</button>
-          <button class="chip" data-filter="photo" onclick="setHistoryFilter('photo', this)">📷 بصور فقط</button>
-          <button class="chip" data-filter="week" onclick="setHistoryFilter('week', this)">📅 آخر 7 أيام</button>
+          <button class="chip active" data-filter="all" data-i18n="filterAll" onclick="setHistoryFilter('all', this)">الكل</button>
+          <button class="chip" data-filter="photo" data-i18n="filterPhoto" onclick="setHistoryFilter('photo', this)">📷 بصور فقط</button>
+          <button class="chip" data-filter="week" data-i18n="filterWeek" onclick="setHistoryFilter('week', this)">📅 آخر 7 أيام</button>
         </div>
 
         <div id="historyList"></div>
@@ -842,39 +846,48 @@
     <!-- ==================== VIEW 6: SETTINGS ==================== -->
     <section id="view-settings" class="view">
       <div class="card">
-        <h2 class="card-title" style="margin-bottom:12px;">⚙️ الإعدادات والنسخ الاحتياطي</h2>
+        <h2 class="card-title" style="margin-bottom:12px;" data-i18n="settingsTitle">⚙️ الإعدادات والنسخ الاحتياطي</h2>
 
         <div class="item-card">
-          <div class="item-title">🎨 المظهر</div>
-          <div class="item-meta">اختر بين الوضع النهاري والوضع الليلي المريح للعين.</div>
+          <div class="item-title" data-i18n="langTitle">🌐 اللغة</div>
+          <div class="item-meta" data-i18n="langDesc">اختر لغة التطبيق. اختيارك بيتحفظ على جهازك.</div>
           <div class="item-actions">
-            <button class="btn btn-outline btn-sm" onclick="toggleTheme()">تبديل الوضع الليلي / النهاري</button>
+            <button class="btn btn-outline btn-sm" id="langEnBtn" onclick="applyLang('en')">English</button>
+            <button class="btn btn-outline btn-sm" id="langArBtn" onclick="applyLang('ar')">العربية</button>
           </div>
         </div>
 
         <div class="item-card">
-          <div class="item-title">📲 تثبيت التطبيق على الهاتف (PWA)</div>
-          <div class="item-meta" id="installStatusText">
+          <div class="item-title" data-i18n="themeTitle">🎨 المظهر</div>
+          <div class="item-meta" data-i18n="themeDesc">اختر بين الوضع النهاري والوضع الليلي المريح للعين.</div>
+          <div class="item-actions">
+            <button class="btn btn-outline btn-sm" data-i18n="themeBtn" onclick="toggleTheme()">تبديل الوضع الليلي / النهاري</button>
+          </div>
+        </div>
+
+        <div class="item-card">
+          <div class="item-title" data-i18n="installTitle">📲 تثبيت التطبيق على الهاتف (PWA)</div>
+          <div class="item-meta" id="installStatusText" data-i18n="installDesc">
             يمكنك تثبيت «أين سيارتي؟» على الشاشة الرئيسية في أندرويد ليعمل مثل التطبيقات الأصلية وبدون إنترنت.
           </div>
           <div class="item-actions">
-            <button class="btn btn-primary btn-sm" id="installSettingsBtn" onclick="triggerPWAInstall()">تثبيت التطبيق الآن</button>
+            <button class="btn btn-primary btn-sm" id="installSettingsBtn" data-i18n="installBtn" onclick="triggerPWAInstall()">تثبيت التطبيق الآن</button>
           </div>
         </div>
 
         <div class="item-card">
-          <div class="item-title">💾 النسخ الاحتياطي والاستعادة</div>
-          <div class="item-meta">تصدير جميع مواقعك المفضلة وسجل المواقف والصور في ملف JSON، أو استعادتها لاحقًا.</div>
+          <div class="item-title" data-i18n="backupTitle">💾 النسخ الاحتياطي والاستعادة</div>
+          <div class="item-meta" data-i18n="backupDesc">تصدير جميع مواقعك المفضلة وسجل المواقف والصور في ملف JSON، أو استعادتها لاحقًا.</div>
           <div class="item-actions">
-            <button class="btn btn-primary btn-sm" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية</button>
-            <button class="btn btn-outline btn-sm" onclick="document.getElementById('importBackupInput').click()">⬆️ استيراد نسخة</button>
+            <button class="btn btn-primary btn-sm" data-i18n="exportBtn" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية</button>
+            <button class="btn btn-outline btn-sm" data-i18n="importBtn" onclick="document.getElementById('importBackupInput').click()">⬆️ استيراد نسخة</button>
             <input type="file" id="importBackupInput" accept="application/json" style="display:none;" onchange="importBackup(event)" />
           </div>
         </div>
 
         <div class="item-card">
-          <div class="item-title">🔒 الخصوصية والتخزين المحلي</div>
-          <div class="item-meta">
+          <div class="item-title" data-i18n="privacyTitle">🔒 الخصوصية والتخزين المحلي</div>
+          <div class="item-meta" data-i18n-html="privacyDesc">
             جميع بياناتك وإحداثياتك وصورك محفوظة محليًا 100% داخل قاعدة بيانات <strong>IndexedDB</strong> على جهازك فقط، ولا يتم إرسالها أو مشاركتها مع أي خادم خارجي.
           </div>
         </div>
@@ -887,19 +900,19 @@
   <nav class="bottom-nav">
     <button class="nav-btn active" id="nav-home" onclick="switchView('home')">
       <span class="nav-ico">🏠</span>
-      <span>الرئيسية</span>
+      <span data-i18n="navHome">الرئيسية</span>
     </button>
     <button class="nav-btn" id="nav-favorites" onclick="switchView('favorites')">
       <span class="nav-ico">⭐</span>
-      <span>المفضلة</span>
+      <span data-i18n="navFav">المفضلة</span>
     </button>
     <button class="nav-btn" id="nav-history" onclick="switchView('history')">
       <span class="nav-ico">🕒</span>
-      <span>السجل</span>
+      <span data-i18n="navHist">السجل</span>
     </button>
     <button class="nav-btn" id="nav-settings" onclick="switchView('settings')">
       <span class="nav-ico">⚙️</span>
-      <span>الإعدادات</span>
+      <span data-i18n="navSettings">الإعدادات</span>
     </button>
   </nav>
 
@@ -907,57 +920,57 @@
   <div id="favoriteModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="card-header">
-        <h3 class="card-title" id="favModalTitle">➕ إضافة مكان مفضل</h3>
-        <button class="btn btn-outline btn-sm" onclick="closeFavoriteModal()">إغلاق</button>
+        <h3 class="card-title" id="favModalTitle" data-i18n="favModalAdd">➕ إضافة مكان مفضل</h3>
+        <button class="btn btn-outline btn-sm" data-i18n="close" onclick="closeFavoriteModal()">إغلاق</button>
       </div>
 
       <input type="hidden" id="favEditId" />
 
       <div class="form-group">
-        <label class="form-label">اختصارات سريعة</label>
+        <label class="form-label" data-i18n="favPresets">اختصارات سريعة</label>
         <div class="chips-row">
-          <button type="button" class="chip" onclick="applyFavPreset('🏠', 'البيت')">🏠 البيت</button>
-          <button type="button" class="chip" onclick="applyFavPreset('🏢', 'العمل')">🏢 العمل</button>
-          <button type="button" class="chip" onclick="applyFavPreset('🏡', 'البيت الثاني')">🏡 البيت الثاني</button>
-          <button type="button" class="chip" onclick="applyFavPreset('🏠', 'بيت أختي')">🏠 بيت أختي</button>
-          <button type="button" class="chip" onclick="applyFavPreset('⭐', '')">⭐ مكان آخر</button>
+          <button type="button" class="chip" data-i18n="presetHome" onclick="applyFavPreset('🏠', tr('presetHomeName'))">🏠 البيت</button>
+          <button type="button" class="chip" data-i18n="presetWork" onclick="applyFavPreset('🏢', tr('presetWorkName'))">🏢 العمل</button>
+          <button type="button" class="chip" data-i18n="presetSecondHome" onclick="applyFavPreset('🏡', tr('presetSecondName'))">🏡 البيت الثاني</button>
+          <button type="button" class="chip" data-i18n="presetSister" onclick="applyFavPreset('🏠', tr('presetSisterName'))">🏠 بيت أختي</button>
+          <button type="button" class="chip" data-i18n="presetOther" onclick="applyFavPreset('⭐', '')">⭐ مكان آخر</button>
         </div>
       </div>
 
       <div class="form-row-2">
         <div class="form-group">
-          <label class="form-label" for="favIcon">الأيقونة</label>
+          <label class="form-label" for="favIcon" data-i18n="favIconLbl">الأيقونة</label>
           <input type="text" id="favIcon" class="form-control" value="⭐" />
         </div>
         <div class="form-group">
-          <label class="form-label" for="favName">اسم المكان *</label>
-          <input type="text" id="favName" class="form-control" placeholder="مثال: البيت" />
+          <label class="form-label" for="favName" data-i18n="favNameLbl">اسم المكان *</label>
+          <input type="text" id="favName" class="form-control" data-i18n-ph="favNamePh" placeholder="مثال: البيت" />
         </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="favAddress">العنوان (اختياري)</label>
-        <input type="text" id="favAddress" class="form-control" placeholder="مثال: مصر الجديدة، القاهرة" />
+        <label class="form-label" for="favAddress" data-i18n="favAddrLbl">العنوان (اختياري)</label>
+        <input type="text" id="favAddress" class="form-control" data-i18n-ph="favAddrPh" placeholder="مثال: مصر الجديدة، القاهرة" />
       </div>
 
       <div class="form-group">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <label class="form-label" style="margin:0;">الموقع على الخريطة</label>
-          <button type="button" class="btn btn-outline btn-sm" onclick="detectFavGPS()">🛰️ موقعي الحالي</button>
+          <label class="form-label" style="margin:0;" data-i18n="favMapLbl">الموقع على الخريطة</label>
+          <button type="button" class="btn btn-outline btn-sm" data-i18n="favMyLoc" onclick="detectFavGPS()">🛰️ موقعي الحالي</button>
         </div>
         <div id="favMap" class="map-box" style="height:190px;"></div>
         <div class="form-row-2" style="margin-top:8px;">
-          <input type="number" step="any" id="favLat" class="form-control" placeholder="خط العرض (Lat)" />
-          <input type="number" step="any" id="favLng" class="form-control" placeholder="خط الطول (Lng)" />
+          <input type="number" step="any" id="favLat" class="form-control" data-i18n-ph="favLatPh" placeholder="خط العرض (Lat)" />
+          <input type="number" step="any" id="favLng" class="form-control" data-i18n-ph="favLngPh" placeholder="خط الطول (Lng)" />
         </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="favNotes">ملاحظات إضافية</label>
-        <textarea id="favNotes" class="form-control" rows="2" placeholder="رقم الشقة، علامة مميزة..."></textarea>
+        <label class="form-label" for="favNotes" data-i18n="favNotesLbl">ملاحظات إضافية</label>
+        <textarea id="favNotes" class="form-control" rows="2" data-i18n-ph="favNotesPh" placeholder="رقم الشقة، علامة مميزة..."></textarea>
       </div>
 
-      <button class="btn btn-primary btn-block" onclick="saveFavorite()">💾 حفظ المكان</button>
+      <button class="btn btn-primary btn-block" data-i18n="favSaveBtn" onclick="saveFavorite()">💾 حفظ المكان</button>
     </div>
   </div>
 
@@ -966,12 +979,451 @@
     <div style="max-width:94vw; max-height:90vh; text-align:center;">
       <img id="photoModalImg" style="max-width:100%; max-height:82vh; border-radius:16px; box-shadow:0 12px 40px rgba(0,0,0,0.6);" alt="معاينة الصورة" />
       <div style="margin-top:10px;">
-        <button class="btn btn-outline btn-sm">إغلاق</button>
+        <button class="btn btn-outline btn-sm" data-i18n="close">إغلاق</button>
       </div>
     </div>
   </div>
 
   <script>
+    /* =========================================================
+       0. Language (English / العربية) — default English
+       ========================================================= */
+    const I18N = {
+      en: {
+        pageTitle: "Where's My Car? (Beta) — My Car Location",
+        appTitle: "Where's My Car? 🧪",
+        offlineBanner: "📡 You're offline — your saved data is available locally, but map images may not load until you're back online.",
+        arrivalTitle: "💡 Looks like you've arrived somewhere new! Want to save your car's location now?",
+        arrivalSave: "📍 Save now",
+        arrivalLater: "Later",
+        timerReminder: "⏱️ Parking reminder: ",
+        cancel: "Cancel",
+        heroSave: "📍 Save my car's location",
+        heroReturn: "🚗 Back to my car",
+        lastCarTitle: "🚘 Last saved car location",
+        favPreviewTitle: "⭐ Favorite places",
+        showAll: "Show all",
+        recentTitle: "🕒 Recent parking",
+        fullHistory: "Full history",
+        noSaved: "⚠️ No saved car location yet. Tap “📍 Save my car's location” when you park to record it right away.",
+        savedPlaceDefault: "Saved car location",
+        floorLbl: "Floor",
+        zoneSpotLbl: "Zone / Spot",
+        notesLbl: "Notes",
+        navigateBtn: "🧭 Navigate to the car",
+        gmapsBtn: "🗺️ Google Maps",
+        notSet: "Not set",
+        spotWord: "Spot {n}",
+        awayBadge: "Away {d}",
+        noFavYet: "No favorite places yet. ",
+        addFirst: "Add your first place",
+        noHistYet: "Your past parking records will appear here automatically.",
+        saveTitle: "📍 Save my car's location",
+        back: "Back",
+        gpsLocating: "🛰️ Locating you via GPS...",
+        updateGps: "🔄 Update GPS",
+        mapHint: "💡 Inside a mall or garage GPS gets weak — drag the pin or tap the car's spot on the map, write the floor and spot number; that's more accurate than GPS indoors. The blue dot is your current GPS location, the pin is the car's spot.",
+        placeLabel: "Place name (mall, street, garage...)",
+        placePh: "e.g. City Stars / Abbas El Akkad St",
+        floorLabel: "Floor number",
+        floorGround: "Ground",
+        floorFirst: "First",
+        floorSecond: "Second",
+        floorRoof: "Roof",
+        floorCustomPh: "Or type the floor manually...",
+        zoneLabel: "Zone / Area",
+        zonePh: "e.g. Blue zone / A",
+        spotLabel: "Spot / Pillar number",
+        spotPh: "e.g. 42",
+        notesLabel: "Extra notes",
+        notesPh: "e.g. next to gate 3 or the east elevator",
+        photoLabel: "📷 Photo of the car's spot or nearby pillar",
+        photoBtn: "📷 Take / choose a photo",
+        removePhoto: "🗑️ Remove photo",
+        timerLabel: "⏱️ Smart parking reminder (optional)",
+        timerNone: "No reminder",
+        timer30: "After 30 minutes",
+        timer60: "After 1 hour",
+        timer120: "After 2 hours",
+        timer180: "After 3 hours",
+        saveBtn: "💾 Save car location now",
+        returnTitle: "🚗 Back to my car",
+        distLbl: "Approximate distance",
+        walkLbl: "Expected walking time",
+        walkBtn: "🚶 Walk (Google Maps)",
+        driveBtn: "🗺️ Drive (Google Maps)",
+        wazeBtn: "🧭 Open navigation in Waze",
+        arrowTitle: "📍 Car direction",
+        arrowBtn: "🔄 Activate arrow",
+        arrowStatus: "Turn your phone around — the arrow will keep pointing at your car.",
+        returnDetailsTitle: "📋 Parking details & notes",
+        favTitle: "⭐ Favorite places",
+        favAdd: "➕ Add a place",
+        favDesc: "Save your important places (home, work...) to reach them in one tap via maps.",
+        histTitle: "🕒 Car parking history",
+        histClear: "🗑️ Clear history",
+        histSearchPh: "🔍 Search by place, zone or notes...",
+        filterAll: "All",
+        filterPhoto: "📷 With photos only",
+        filterWeek: "📅 Last 7 days",
+        settingsTitle: "⚙️ Settings & backup",
+        langTitle: "🌐 Language",
+        langDesc: "Choose the app language. Your choice is saved on this device.",
+        themeTitle: "🎨 Appearance",
+        themeDesc: "Choose between light mode and eye-friendly dark mode.",
+        themeBtn: "Switch dark / light mode",
+        installTitle: "📲 Install the app on your phone (PWA)",
+        installDesc: "You can install “Where's My Car?” on your Android home screen so it works like a native app, even offline.",
+        installBtn: "Install the app now",
+        backupTitle: "💾 Backup & restore",
+        backupDesc: "Export all your favorite places, parking history and photos in a JSON file, or restore them later.",
+        exportBtn: "⬇️ Export backup",
+        importBtn: "⬆️ Import backup",
+        privacyTitle: "🔒 Privacy & local storage",
+        privacyDesc: "All your data, coordinates and photos are stored 100% locally inside the <strong>IndexedDB</strong> database on your device only, and are never sent or shared with any external server.",
+        navHome: "Home",
+        navFav: "Favorites",
+        navHist: "History",
+        navSettings: "Settings",
+        favModalAdd: "➕ Add a favorite place",
+        favModalEdit: "✏️ Edit a favorite place",
+        close: "Close",
+        favPresets: "Quick presets",
+        presetHome: "🏠 Home",
+        presetWork: "🏢 Work",
+        presetSecondHome: "🏡 Second home",
+        presetSister: "🏠 My sister's house",
+        presetOther: "⭐ Another place",
+        presetHomeName: "Home",
+        presetWorkName: "Work",
+        presetSecondName: "Second home",
+        presetSisterName: "My sister's house",
+        favIconLbl: "Icon",
+        favNameLbl: "Place name *",
+        favNamePh: "e.g. Home",
+        favAddrLbl: "Address (optional)",
+        favAddrPh: "e.g. Heliopolis, Cairo",
+        favMapLbl: "Location on the map",
+        favMyLoc: "🛰️ My current location",
+        favLatPh: "Latitude (Lat)",
+        favLngPh: "Longitude (Lng)",
+        favNotesLbl: "Extra notes",
+        favNotesPh: "Flat number, a landmark...",
+        favSaveBtn: "💾 Save place",
+        distPrefix: "Distance: ",
+        arrived: "🎉 You've arrived! Your car is near you",
+        dirFromNorth: "Car direction from north: ",
+        dirWalking: "🚶 Your car is in your walking direction: ",
+        dirIs: "Your car is towards: ",
+        accLine: "Location accuracy: ±{a} m (average of last {n} readings)",
+        accNone: "Location accuracy: --",
+        accVeryPoor: " — very poor, the arrow is paused until accuracy improves",
+        accPoor: " — poor, the arrow may move",
+        calibrateHint: " • 💡 Move your phone in a figure-8 to calibrate direction",
+        arrowOn: "The arrow is on — turn your phone and it will keep pointing at your car.",
+        arrowOff: "The arrow is stopped.",
+        arrowActivate: "🔄 Activate arrow",
+        arrowPause: "⏸️ Pause arrow",
+        noSensor: "⚠️ Your device or browser doesn't support the direction sensor, but distance and car direction above still work via GPS.",
+        sensorDenied: "⚠️ Direction sensor permission denied.",
+        noGpsBrowser: "⚠️ Your browser doesn't support GPS. You can use the Google Maps or Waze buttons below.",
+        gpsDeniedReturn: "⚠️ Location permission denied. Enable location permission to see the distance, or open Google Maps directly.",
+        gpsFailReturn: "⚠️ Couldn't update your current location. You can navigate via Google Maps or Waze.",
+        gpsLocating2: "🛰️ Locating you via GPS — taking several readings and keeping the most accurate...",
+        gpsImproving: "🛰️ Improving accuracy... reading {n} — best accuracy so far ±{a} m.",
+        gpsApprox: "⚠️ Accuracy ±{a} m — this is “approximate location”, not precise GPS. The browser only has approximate-location permission, so its position can be kilometres away from where you really are. Fix: phone Settings → Apps → Chrome (the browser you open the app from) → Permissions → Location → turn on “Use precise location”, and make sure Location is on. Until then, drag the pin to the car's spot on the map.",
+        gpsWeak: "⚠️ Weak accuracy (±{a} m) — you're probably inside a building (mall / garage) where GPS doesn't work well. Drag the pin on the map to the car's exact spot, and write the floor and spot number.",
+        gpsOk: "✅ Coordinates captured ({lat}, {lng}) with the best available accuracy.",
+        gpsUnavailable: "GPS unavailable",
+        manualPin: "📍 Manual location on the map",
+        qualityPoor: "Poor",
+        qualityMid: "Fair",
+        qualityGreat: "Excellent",
+        accBadge: "Accuracy: ±{a} m ({q})",
+        pinMoved: "Pin moved manually ✓",
+        savedOk: "✅ Your car's location was saved!",
+        noCarYet: "⚠️ No saved car location yet!",
+        saveDefaultPlace: "Parking location",
+        yourLocation: "📍 Your current location (GPS)",
+        carHere: "🚗 Your car is here",
+        youAreHere: "You are here",
+        gpsNotSupported: "Your browser doesn't support geolocation (GPS).",
+        gpsLocateFail: "Couldn't determine your current location.",
+        gpsPermDenied: "Location permission denied. Please allow location access in your browser settings.",
+        gpsNoSignal: "GPS signal is unavailable right now. Make sure Location is on in your phone, or set the location manually on the map.",
+        gpsTimeout: "Location timed out due to weak signal. Try again or drag the pin manually on the map.",
+        toastFavSaved: "✅ Place saved to favorites",
+        toastFavDeleted: "🗑️ Place deleted",
+        toastHistDeleted: "🗑️ Record deleted",
+        toastHistCleared: "🗑️ History cleared completely",
+        toastLocated: "✅ Your current location was determined",
+        toastNameNeeded: "⚠️ Please enter the place name",
+        toastCoordsNeeded: "⚠️ Please set valid coordinates",
+        toastBackupOk: "⬇️ Backup downloaded successfully",
+        toastImportOk: "✅ Backup imported successfully!",
+        toastImportFail: "⚠️ Couldn't read the backup file.",
+        toastTimerCancelled: "Parking reminder cancelled",
+        toastTimerDone: "⏰ Your parking reminder time is up!",
+        toastInstalling: "🎉 Installing Where's My Car?...",
+        toastInstallHint: "Open the browser menu (⋮) in Chrome and tap “Add to Home screen”",
+        confirmDelFav: "Do you want to delete this place from favorites?",
+        confirmDelHist: "Do you want to delete this record?",
+        confirmClearHist: "Are you sure you want to clear the entire parking history?",
+        timerNotifTitle: "Where's My Car?",
+        timerNotifBody: "Your parking reminder time is up.",
+        invalidFile: "Invalid file",
+        floorLabelHist: "Floor:",
+        zoneLabelHist: "Zone:",
+        spotLabelHist: "Spot:",
+        noFavEmpty: "No favorite places saved yet.",
+        noMatchHist: "No matching records.",
+        histParkDefault: "Parking spot",
+        goBtn: "🗺️ Go",
+        viewOnMap: "🧭 Show on map",
+        deleteBtn: "🗑️ Delete",
+        editBtn: "✏️ Edit",
+        langEn: "English",
+        langAr: "العربية"
+      },
+      ar: {
+        pageTitle: "أين سيارتي؟ (تجريبي) — My Car Location",
+        appTitle: "أين سيارتي؟ 🧪",
+        offlineBanner: "📡 أنت تعمل الآن دون إنترنت — بياناتك المحفوظة متاحة محليًا، وقد لا تظهر صور الخريطة حتى يعود الاتصال.",
+        arrivalTitle: "💡 يبدو أنك وصلت إلى مكان جديد! هل تريد حفظ مكان سيارتك الآن؟",
+        arrivalSave: "📍 احفظ الآن",
+        arrivalLater: "لاحقًا",
+        timerReminder: "⏱️ تذكير الركن: ",
+        cancel: "إلغاء",
+        heroSave: "📍 احفظ مكان سيارتي",
+        heroReturn: "🚗 ارجع إلى سيارتي",
+        lastCarTitle: "🚘 آخر موقع محفوظ للسيارة",
+        favPreviewTitle: "⭐ الأماكن المفضلة",
+        showAll: "عرض الكل",
+        recentTitle: "🕒 أحدث المواقف",
+        fullHistory: "السجل الكامل",
+        noSaved: "⚠️ لا يوجد موقع محفوظ للسيارة حاليًا. اضغط على «📍 احفظ مكان سيارتي» عند الركن لتسجيل موقعها فورًا.",
+        savedPlaceDefault: "موقع السيارة المحفوظ",
+        floorLbl: "الدور",
+        zoneSpotLbl: "القطاع / الموقف",
+        notesLbl: "ملاحظات",
+        navigateBtn: "🧭 توجيه إلى السيارة",
+        gmapsBtn: "🗺️ خرائط جوجل",
+        notSet: "غير محدد",
+        spotWord: "موقف {n}",
+        awayBadge: "تبعد {d}",
+        noFavYet: "لا توجد أماكن مفضلة بعد. ",
+        addFirst: "أضف مكانك الأول",
+        noHistYet: "سيظهر هنا سجل جميع عمليات الركن السابقة تلقائيًا.",
+        saveTitle: "📍 حفظ مكان سيارتي",
+        back: "رجوع",
+        gpsLocating: "🛰️ جاري تحديد موقعك الحالي عبر GPS...",
+        updateGps: "🔄 تحديث GPS",
+        mapHint: "💡 جوه المول أو الجراج الـ GPS بيضعف — اسحب الدبوس أو اضغط على مكان العربية على الخريطة، واكتب الدور ورقم الموقف، وده أدق من الـ GPS جوه المبنى. النقطة الزرقاء على الخريطة هي موقعك الحالي حسب GPS، والدبوس هو مكان العربية.",
+        placeLabel: "اسم المكان (مول، شارع، جراج...)",
+        placePh: "مثال: سيتي ستارز / شارع عباس العقاد",
+        floorLabel: "رقم الدور",
+        floorGround: "الأرضي",
+        floorFirst: "الأول",
+        floorSecond: "الثاني",
+        floorRoof: "السطح",
+        floorCustomPh: "أو اكتب الدور يدويًا...",
+        zoneLabel: "القطاع / المنطقة",
+        zonePh: "مثال: القطاع الأزرق / A",
+        spotLabel: "رقم الموقف / العمود",
+        spotPh: "مثال: 42",
+        notesLabel: "ملاحظات إضافية",
+        notesPh: "مثال: بجانب بوابة 3 أو المصعد الشرقي",
+        photoLabel: "📷 صورة لمكان السيارة أو العمود القريب",
+        photoBtn: "📷 التقاط / اختيار صورة",
+        removePhoto: "🗑️ إزالة الصورة",
+        timerLabel: "⏱️ تذكير ذكي بوقت الركن (اختياري)",
+        timerNone: "بدون تذكير",
+        timer30: "بعد 30 دقيقة",
+        timer60: "بعد ساعة",
+        timer120: "بعد ساعتين",
+        timer180: "بعد 3 ساعات",
+        saveBtn: "💾 حفظ موقع السيارة الآن",
+        returnTitle: "🚗 العودة إلى سيارتي",
+        distLbl: "المسافة التقريبية",
+        walkLbl: "وقت المشي المتوقع",
+        walkBtn: "🚶 مشي (Google Maps)",
+        driveBtn: "🗺️ قيادة (Google Maps)",
+        wazeBtn: "🧭 فتح الملاحة عبر Waze",
+        arrowTitle: "📍 اتجاه السيارة",
+        arrowBtn: "🔄 تفعيل السهم",
+        arrowStatus: "لفّ بموبايلك — السهم هيفضل مشاور على العربية.",
+        returnDetailsTitle: "📋 تفاصيل وملاحظات الركن",
+        favTitle: "⭐ الأماكن المفضلة",
+        favAdd: "➕ إضافة مكان",
+        favDesc: "احفظ أماكنك المهمة (البيت، العمل، بيت أختي...) للوصول إليها بضغطة واحدة عبر الخرائط.",
+        histTitle: "🕒 سجل مواقف السيارة",
+        histClear: "🗑️ مسح السجل",
+        histSearchPh: "🔍 ابحث باسم المكان أو القطاع أو الملاحظات...",
+        filterAll: "الكل",
+        filterPhoto: "📷 بصور فقط",
+        filterWeek: "📅 آخر 7 أيام",
+        settingsTitle: "⚙️ الإعدادات والنسخ الاحتياطي",
+        langTitle: "🌐 اللغة",
+        langDesc: "اختر لغة التطبيق. اختيارك بيتحفظ على جهازك.",
+        themeTitle: "🎨 المظهر",
+        themeDesc: "اختر بين الوضع النهاري والوضع الليلي المريح للعين.",
+        themeBtn: "تبديل الوضع الليلي / النهاري",
+        installTitle: "📲 تثبيت التطبيق على الهاتف (PWA)",
+        installDesc: "يمكنك تثبيت «أين سيارتي؟» على الشاشة الرئيسية في أندرويد ليعمل مثل التطبيقات الأصلية وبدون إنترنت.",
+        installBtn: "تثبيت التطبيق الآن",
+        backupTitle: "💾 النسخ الاحتياطي والاستعادة",
+        backupDesc: "تصدير جميع مواقعك المفضلة وسجل المواقف والصور في ملف JSON، أو استعادتها لاحقًا.",
+        exportBtn: "⬇️ تصدير نسخة احتياطية",
+        importBtn: "⬆️ استيراد نسخة",
+        privacyTitle: "🔒 الخصوصية والتخزين المحلي",
+        privacyDesc: "جميع بياناتك وإحداثياتك وصورك محفوظة محليًا 100% داخل قاعدة بيانات <strong>IndexedDB</strong> على جهازك فقط، ولا يتم إرسالها أو مشاركتها مع أي خادم خارجي.",
+        navHome: "الرئيسية",
+        navFav: "المفضلة",
+        navHist: "السجل",
+        navSettings: "الإعدادات",
+        favModalAdd: "➕ إضافة مكان مفضل",
+        favModalEdit: "✏️ تعديل مكان مفضل",
+        close: "إغلاق",
+        favPresets: "اختصارات سريعة",
+        presetHome: "🏠 البيت",
+        presetWork: "🏢 العمل",
+        presetSecondHome: "🏡 البيت الثاني",
+        presetSister: "🏠 بيت أختي",
+        presetOther: "⭐ مكان آخر",
+        presetHomeName: "البيت",
+        presetWorkName: "العمل",
+        presetSecondName: "البيت الثاني",
+        presetSisterName: "بيت أختي",
+        favIconLbl: "الأيقونة",
+        favNameLbl: "اسم المكان *",
+        favNamePh: "مثال: البيت",
+        favAddrLbl: "العنوان (اختياري)",
+        favAddrPh: "مثال: مصر الجديدة، القاهرة",
+        favMapLbl: "الموقع على الخريطة",
+        favMyLoc: "🛰️ موقعي الحالي",
+        favLatPh: "خط العرض (Lat)",
+        favLngPh: "خط الطول (Lng)",
+        favNotesLbl: "ملاحظات إضافية",
+        favNotesPh: "رقم الشقة، علامة مميزة...",
+        favSaveBtn: "💾 حفظ المكان",
+        distPrefix: "المسافة: ",
+        arrived: "🎉 وصلت! العربية قريبة منك",
+        dirFromNorth: "اتجاه السيارة من الشمال: ",
+        dirWalking: "🚶 سيارتك باتجاه مشيك: ",
+        dirIs: "سيارتك باتجاه: ",
+        accLine: "دقة الموقع: ±{a} م (متوسط آخر {n} قراءات)",
+        accNone: "دقة الموقع: --",
+        accVeryPoor: " — ضعيفة جداً، السهم متوقف لحد ما الدقة تتحسن",
+        accPoor: " — ضعيفة، السهم ممكن يتحرك",
+        calibrateHint: " • 💡 حرّك موبايلك على شكل رقم 8 لمعايرة الاتجاه",
+        arrowOn: "السهم شغال — لفّ بموبايلك وهيفضل مشاور على العربية.",
+        arrowOff: "السهم متوقف.",
+        arrowActivate: "🔄 تفعيل السهم",
+        arrowPause: "⏸️ إيقاف السهم",
+        noSensor: "⚠️ جهازك أو متصفحك لا يدعم مستشعر الاتجاه، لكن المسافة واتجاه السيارة فوق شغالين بالـ GPS.",
+        sensorDenied: "⚠️ تم رفض إذن مستشعر الاتجاه.",
+        noGpsBrowser: "⚠️ متصفحك لا يدعم GPS. يمكنك استخدام أزرار خرائط جوجل أو Waze بالأسفل.",
+        gpsDeniedReturn: "⚠️ تم رفض إذن الموقع. فعّل إذن الموقع لحساب المسافة، أو افتح Google Maps مباشرة.",
+        gpsFailReturn: "⚠️ تعذر تحديث موقعك الحالي. يمكنك فتح الملاحة عبر Google Maps أو Waze.",
+        gpsLocating2: "🛰️ جاري تحديد موقعك عبر GPS — نلتقط عدة قراءات ونحتفظ بأدقها...",
+        gpsImproving: "🛰️ جاري تحسين الدقة... قراءة {n} — أفضل دقة حتى الآن ±{a} متر.",
+        gpsApprox: "⚠️ الدقة ±{a} متر — دي دقة \"الموقع التقريبي\" مش GPS دقيق. المتصفح واخد إذن موقع تقريبي بس، فمكانه ممكن يبعد كيلومترات عن مكانك الحقيقي. الحل: إعدادات الموبايل ← التطبيقات ← Chrome (المتصفح اللي بتفتح منه التطبيق) ← الأذونات ← الموقع ← فعّل \"استخدام الموقع الدقيق\" (Use precise location)، وتأكد إن الموقع شغال في الموبايل. ولحد ما يتظبط، اسحب الدبوس لمكان العربية على الخريطة.",
+        gpsWeak: "⚠️ الدقة ضعيفة (±{a} متر) — غالبًا أنت جوه مبنى (مول / جراج) والـ GPS لا يعمل بدقة هناك. اسحب الدبوس على الخريطة لمكان العربية بالظبط، واكتب الدور ورقم الموقف.",
+        gpsOk: "✅ تم التقاط الإحداثيات ({lat}, {lng}) بأفضل دقة متاحة.",
+        gpsUnavailable: "GPS غير متاح",
+        manualPin: "📍 موقع يدوي على الخريطة",
+        qualityPoor: "ضعيفة",
+        qualityMid: "متوسطة",
+        qualityGreat: "ممتازة",
+        accBadge: "الدقة: ±{a} متر ({q})",
+        pinMoved: "تم تعديل موقع الدبوس يدويًا ✓",
+        savedOk: "✅ تم حفظ موقع سيارتك بنجاح!",
+        noCarYet: "⚠️ لا يوجد موقع محفوظ للسيارة بعد!",
+        saveDefaultPlace: "موقع ركن السيارة",
+        yourLocation: "📍 موقعك الحالي (GPS)",
+        carHere: "🚗 سيارتك هنا",
+        youAreHere: "أنت هنا",
+        gpsNotSupported: "متصفحك لا يدعم تحديد الموقع الجغرافي (GPS).",
+        gpsLocateFail: "تعذر تحديد موقعك الحالي.",
+        gpsPermDenied: "تم رفض إذن الوصول للموقع. يرجى السماح بصلاحية الموقع من إعدادات المتصفح.",
+        gpsNoSignal: "إشارة الـ GPS غير متاحة حاليًا. تأكد من تفعيل الموقع (Location) في هاتفك أو حدد موقعك يدويًا على الخريطة.",
+        gpsTimeout: "انتهت مهلة تحديد الموقع بسبب ضعف الإشارة. يمكنك المحاولة مجددًا أو سحب الدبوس يدويًا على الخريطة.",
+        toastFavSaved: "✅ تم حفظ المكان في المفضلة",
+        toastFavDeleted: "🗑️ تم حذف المكان",
+        toastHistDeleted: "🗑️ تم حذف السجل",
+        toastHistCleared: "🗑️ تم مسح السجل بالكامل",
+        toastLocated: "✅ تم تحديد موقعك الحالي",
+        toastNameNeeded: "⚠️ يرجى إدخال اسم المكان",
+        toastCoordsNeeded: "⚠️ يرجى تحديد إحداثيات صحيحة",
+        toastBackupOk: "⬇️ تم تنزيل النسخة الاحتياطية بنجاح",
+        toastImportOk: "✅ تم استيراد النسخة الاحتياطية بنجاح!",
+        toastImportFail: "⚠️ تعذر قراءة ملف النسخة الاحتياطية.",
+        toastTimerCancelled: "تم إلغاء مؤقت التذكير",
+        toastTimerDone: "⏰ انتهى وقت التذكير الخاص بموقف سيارتك!",
+        toastInstalling: "🎉 جاري تثبيت تطبيق أين سيارتي؟",
+        toastInstallHint: "افتح قائمة المتصفح (⋮) في Chrome واضغط «إضافة إلى الشاشة الرئيسية»",
+        confirmDelFav: "هل تريد حذف هذا المكان من المفضلة؟",
+        confirmDelHist: "هل تريد حذف هذا السجل؟",
+        confirmClearHist: "هل أنت متأكد من مسح سجل المواقف بالكامل؟",
+        timerNotifTitle: "أين سيارتي؟",
+        timerNotifBody: "انتهى وقت التذكير المحدد لركن سيارتك.",
+        invalidFile: "ملف غير صالح",
+        floorLabelHist: "الدور:",
+        zoneLabelHist: "القطاع:",
+        spotLabelHist: "الموقف:",
+        noFavEmpty: "لا توجد أماكن مفضلة محفوظة بعد.",
+        noMatchHist: "لا توجد سجلات مطابقة.",
+        histParkDefault: "موقع ركن",
+        goBtn: "🗺️ اذهب",
+        viewOnMap: "🧭 عرض على الخريطة",
+        deleteBtn: "🗑️ حذف",
+        editBtn: "✏️ تعديل",
+        langEn: "English",
+        langAr: "العربية"
+      }
+    };
+
+    let currentLang = localStorage.getItem('carAppLang') || 'en';
+    let appBooted = false;
+
+    function tr(key, vars) {
+      let s = (I18N[currentLang] && I18N[currentLang][key]) ?? I18N.ar[key] ?? key;
+      if (vars) for (const k in vars) s = s.split('{' + k + '}').join(vars[k]);
+      return s;
+    }
+
+    // Translate stored floor names (Ground/First/...) for display in English mode
+    function floorName(floor) {
+      if (currentLang !== 'en' || !floor) return floor;
+      return { 'الأرضي': 'Ground', 'الأول': 'First', 'الثاني': 'Second', 'السطح': 'Roof' }[floor] || floor;
+    }
+
+    function applyLang(lang) {
+      currentLang = (lang === 'ar') ? 'ar' : 'en';
+      localStorage.setItem('carAppLang', currentLang);
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+      document.title = tr('pageTitle');
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = tr(el.dataset.i18nHtml); });
+      document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = tr(el.dataset.i18nPh); });
+      document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = tr(el.dataset.i18nTitle); });
+      const langBtn = document.getElementById('langToggleBtn');
+      if (langBtn) langBtn.textContent = currentLang === 'en' ? '🌐 عربي' : '🌐 EN';
+      const langEnBtn = document.getElementById('langEnBtn');
+      const langArBtn = document.getElementById('langArBtn');
+      if (langEnBtn) langEnBtn.classList.toggle('active', currentLang === 'en');
+      if (langArBtn) langArBtn.classList.toggle('active', currentLang === 'ar');
+      if (appBooted) {
+        updateAccuracyBadge();
+        renderCompass();
+        renderHome();
+        renderFavorites();
+        renderHistory();
+      }
+    }
+
+    function toggleLang() { applyLang(currentLang === 'en' ? 'ar' : 'en'); }
     /* =========================================================
        1. IndexedDB Storage Layer (MyCarLocationDB)
        ========================================================= */
@@ -1086,7 +1538,7 @@
 
     function formatDateTime(ts) {
       try {
-        return new Intl.DateTimeFormat('ar-EG', {
+        return new Intl.DateTimeFormat(currentLang === 'en' ? 'en-GB' : 'ar-EG', {
           weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
           hour: '2-digit', minute: '2-digit'
         }).format(new Date(ts));
@@ -1107,23 +1559,23 @@
 
     function formatDistance(meters) {
       if (meters == null || isNaN(meters)) return '--';
-      if (meters < 1000) return `${Math.round(meters)} متر`;
-      return `${(meters / 1000).toFixed(2)} كم`;
+      if (meters < 1000) return currentLang === 'en' ? `${Math.round(meters)} m` : `${Math.round(meters)} متر`;
+      return currentLang === 'en' ? `${(meters / 1000).toFixed(2)} km` : `${(meters / 1000).toFixed(2)} كم`;
     }
 
     function formatWalkTime(meters) {
       if (meters == null || isNaN(meters)) return '--';
       const mins = Math.max(1, Math.round(meters / 80));
-      if (mins < 60) return `${mins} دقيقة`;
+      if (mins < 60) return currentLang === 'en' ? `${mins} min` : `${mins} دقيقة`;
       const hrs = Math.floor(mins / 60);
       const rem = mins % 60;
-      return `${hrs} س ${rem} د`;
+      return currentLang === 'en' ? `${hrs} h ${rem} min` : `${hrs} س ${rem} د`;
     }
 
     function getGPS(options = { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }) {
       return new Promise((resolve, reject) => {
         if (!('geolocation' in navigator)) {
-          reject({ code: 0, message: 'متصفحك لا يدعم تحديد الموقع الجغرافي (GPS).' });
+          reject({ code: 0, message: tr('gpsNotSupported') });
           return;
         }
         navigator.geolocation.getCurrentPosition(
@@ -1133,10 +1585,10 @@
             accuracy: Math.round(pos.coords.accuracy)
           }),
           (err) => {
-            let msg = 'تعذر تحديد موقعك الحالي.';
-            if (err.code === 1) msg = 'تم رفض إذن الوصول للموقع. يرجى السماح بصلاحية الموقع من إعدادات المتصفح.';
-            else if (err.code === 2) msg = 'إشارة الـ GPS غير متاحة حاليًا. تأكد من تفعيل الموقع (Location) في هاتفك أو حدد موقعك يدويًا على الخريطة.';
-            else if (err.code === 3) msg = 'انتهت مهلة تحديد الموقع بسبب ضعف الإشارة. يمكنك المحاولة مجددًا أو سحب الدبوس يدويًا على الخريطة.';
+            let msg = tr('gpsLocateFail');
+            if (err.code === 1) msg = tr('gpsPermDenied');
+            else if (err.code === 2) msg = tr('gpsNoSignal');
+            else if (err.code === 3) msg = tr('gpsTimeout');
             reject({ code: err.code, message: msg });
           },
           options
@@ -1150,7 +1602,7 @@
     function getBestGPS(onProgress, maxWaitMs = 12000) {
       return new Promise((resolve, reject) => {
         if (!('geolocation' in navigator)) {
-          reject({ code: 0, message: 'متصفحك لا يدعم تحديد الموقع الجغرافي (GPS).' });
+          reject({ code: 0, message: tr('gpsNotSupported') });
           return;
         }
         let best = null;
@@ -1162,9 +1614,9 @@
           navigator.geolocation.clearWatch(watchId);
           clearTimeout(timer);
           if (result) resolve(result);
-          else reject(err || { code: 2, message: 'تعذر تحديد موقعك الحالي.' });
+          else reject(err || { code: 2, message: tr('gpsLocateFail') });
         };
-        const timer = setTimeout(() => finish(best, best ? null : { code: 3, message: 'انتهت مهلة تحديد الموقع بسبب ضعف الإشارة. يمكنك المحاولة مجددًا أو سحب الدبوس يدويًا على الخريطة.' }), maxWaitMs);
+        const timer = setTimeout(() => finish(best, best ? null : { code: 3, message: tr('gpsTimeout') }), maxWaitMs);
         const watchId = navigator.geolocation.watchPosition(
           (pos) => {
             fixes += 1;
@@ -1180,9 +1632,9 @@
           (err) => {
             // إذا لم تصل أي قراءة أصلًا، نفشل فورًا؛ وإلا نكتفي بأفضل قراءة وصلت
             if (!best) {
-              let msg = 'تعذر تحديد موقعك الحالي.';
-              if (err.code === 1) msg = 'تم رفض إذن الوصول للموقع. يرجى السماح بصلاحية الموقع من إعدادات المتصفح.';
-              else if (err.code === 2) msg = 'إشارة الـ GPS غير متاحة حاليًا. تأكد من تفعيل الموقع (Location) في هاتفك أو حدد موقعك يدويًا على الخريطة.';
+              let msg = tr('gpsLocateFail');
+              if (err.code === 1) msg = tr('gpsPermDenied');
+              else if (err.code === 2) msg = tr('gpsNoSignal');
               finish(null, { code: err.code, message: msg });
             } else {
               finish(best);
@@ -1256,16 +1708,16 @@
         distBadge.style.display = 'none';
         container.innerHTML = `
           <div class="alert-box alert-warning" style="margin-bottom:0;">
-            ⚠️ لا يوجد موقع محفوظ للسيارة حاليًا. اضغط على «📍 احفظ مكان سيارتي» عند الركن لتسجيل موقعها فورًا.
+            ${tr('noSaved')}
           </div>
         `;
       } else {
-        const floorStr = currentCar.floor || 'غير محدد';
-        const zoneStr = [currentCar.zone, currentCar.spot ? `موقف ${currentCar.spot}` : ''].filter(Boolean).join(' • ') || 'غير محدد';
+        const floorStr = floorName(currentCar.floor) || tr('notSet');
+        const zoneStr = [currentCar.zone, currentCar.spot ? tr('spotWord', { n: currentCar.spot }) : ''].filter(Boolean).join(' • ') || tr('notSet');
 
         container.innerHTML = `
           <div style="font-size:1.05rem; font-weight:800; margin-bottom:4px;">
-            📍 ${escapeHtml(currentCar.placeName || 'موقع السيارة المحفوظ')}
+            📍 ${escapeHtml(currentCar.placeName || tr('savedPlaceDefault'))}
           </div>
           <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">
             🕒 ${formatDateTime(currentCar.timestamp)}
@@ -1273,19 +1725,19 @@
           <div id="homeMiniMap" class="map-box" style="height:170px; margin-bottom:10px;"></div>
           <div class="info-grid">
             <div class="info-pill">
-              <div class="info-pill-label">الدور</div>
+              <div class="info-pill-label">${tr('floorLbl')}</div>
               <div class="info-pill-val">${escapeHtml(floorStr)}</div>
             </div>
             <div class="info-pill">
-              <div class="info-pill-label">القطاع / الموقف</div>
+              <div class="info-pill-label">${tr('zoneSpotLbl')}</div>
               <div class="info-pill-val">${escapeHtml(zoneStr)}</div>
             </div>
           </div>
-          ${currentCar.notes ? `<div class="info-pill" style="margin-bottom:10px;"><div class="info-pill-label">ملاحظات</div><div class="info-pill-val" style="font-weight:600; font-size:0.9rem;">${escapeHtml(currentCar.notes)}</div></div>` : ''}
+          ${currentCar.notes ? `<div class="info-pill" style="margin-bottom:10px;"><div class="info-pill-label">${tr('notesLbl')}</div><div class="info-pill-val" style="font-weight:600; font-size:0.9rem;">${escapeHtml(currentCar.notes)}</div></div>` : ''}
           ${currentCar.photo ? `<img src="${currentCar.photo}" class="photo-preview" style="max-height:160px; margin-bottom:10px;" onclick="openPhotoModal(this.src)" alt="صورة السيارة" />` : ''}
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" onclick="openReturnCarView()">🧭 توجيه إلى السيارة</button>
-            <a href="${googleMapsLink(currentCar.lat, currentCar.lng, 'walking')}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ خرائط جوجل</a>
+            <button class="btn btn-primary btn-sm" onclick="openReturnCarView()">${tr('navigateBtn')}</button>
+            <a href="${googleMapsLink(currentCar.lat, currentCar.lng, 'walking')}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">${tr('gmapsBtn')}</a>
           </div>
         `;
 
@@ -1304,7 +1756,7 @@
         getGPS({ enableHighAccuracy: false, timeout: 7000, maximumAge: 30000 })
           .then(pos => {
             const d = calcDistanceMeters(pos.lat, pos.lng, currentCar.lat, currentCar.lng);
-            distBadge.textContent = `تبعد ${formatDistance(d)}`;
+            distBadge.textContent = tr('awayBadge', { d: formatDistance(d) });
             distBadge.style.display = 'inline-flex';
           })
           .catch(() => { distBadge.style.display = 'none'; });
@@ -1313,7 +1765,7 @@
       // Preview Favorites (top 3)
       const favWrap = document.getElementById('homeFavoritesPreview');
       if (!favoriteItems.length) {
-        favWrap.innerHTML = `<div class="item-meta">لا توجد أماكن مفضلة بعد. <a href="javascript:void(0)" onclick="switchView('favorites'); openFavoriteModal();" style="color:var(--primary); font-weight:700;">أضف مكانك الأول</a></div>`;
+        favWrap.innerHTML = `<div class="item-meta">${tr('noFavYet')}<a href="javascript:void(0)" onclick="switchView('favorites'); openFavoriteModal();" style="color:var(--primary); font-weight:700;">${tr('addFirst')}</a></div>`;
       } else {
         favWrap.innerHTML = favoriteItems.slice(0, 3).map(f => `
           <div class="item-card" style="padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
@@ -1321,7 +1773,7 @@
               <div class="item-title" style="margin:0;">${escapeHtml(f.icon || '⭐')} ${escapeHtml(f.name)}</div>
               ${f.address ? `<div class="item-meta">${escapeHtml(f.address)}</div>` : ''}
             </div>
-            <a href="${googleMapsLink(f.lat, f.lng, 'driving')}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">🗺️ اذهب</a>
+            <a href="${googleMapsLink(f.lat, f.lng, 'driving')}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">${tr('goBtn')}</a>
           </div>
         `).join('');
       }
@@ -1329,12 +1781,12 @@
       // Preview Recent History (top 2)
       const histWrap = document.getElementById('homeHistoryPreview');
       if (!historyItems.length) {
-        histWrap.innerHTML = `<div class="item-meta">سيظهر هنا سجل جميع عمليات الركن السابقة تلقائيًا.</div>`;
+        histWrap.innerHTML = `<div class="item-meta">${tr('noHistYet')}</div>`;
       } else {
         histWrap.innerHTML = historyItems.slice(0, 2).map(h => `
           <div class="item-card" style="padding:10px 12px;">
-            <div class="item-title">📍 ${escapeHtml(h.placeName || 'موقف سيارة')}</div>
-            <div class="item-meta">🕒 ${formatDateTime(h.timestamp)} ${h.floor ? `• الدور: ${escapeHtml(h.floor)}` : ''}</div>
+            <div class="item-title">📍 ${escapeHtml(h.placeName || tr('histParkDefault'))}</div>
+            <div class="item-meta">🕒 ${formatDateTime(h.timestamp)} ${h.floor ? `• ${tr('floorLabelHist')} ${escapeHtml(floorName(h.floor))}` : ''}</div>
           </div>
         `).join('');
       }
@@ -1390,7 +1842,7 @@
         draftCoords.lng = pos.lng;
         draftCoords.accuracy = null; // موقع يدوي — لا نعرض دقة GPS قديمة
         updateAccuracyBadge();
-        showToast('تم تعديل موقع الدبوس يدويًا ✓');
+        showToast(tr('pinMoved'));
       });
 
       saveMap.on('click', (e) => {
@@ -1403,22 +1855,22 @@
     }
 
     function gpsQualityInfo(accuracy) {
-      if (accuracy === null || accuracy === undefined) return { label: 'موقع يدوي على الخريطة', cls: 'badge-amber' };
-      if (accuracy > 50) return { label: 'ضعيفة', cls: 'badge-red' };
-      if (accuracy > 20) return { label: 'متوسطة', cls: 'badge-amber' };
-      return { label: 'ممتازة', cls: 'badge-green' };
+      if (accuracy === null || accuracy === undefined) return { label: tr('manualPin'), cls: 'badge-amber' };
+      if (accuracy > 50) return { label: tr('qualityPoor'), cls: 'badge-red' };
+      if (accuracy > 20) return { label: tr('qualityMid'), cls: 'badge-amber' };
+      return { label: tr('qualityGreat'), cls: 'badge-green' };
     }
 
     function updateAccuracyBadge() {
       const accBadge = document.getElementById('gpsAccuracyBadge');
       if (draftCoords.accuracy === null || draftCoords.accuracy === undefined) {
         accBadge.className = 'badge badge-amber';
-        accBadge.textContent = '📍 موقع يدوي على الخريطة';
+        accBadge.textContent = tr('manualPin');
         return;
       }
       const q = gpsQualityInfo(draftCoords.accuracy);
       accBadge.className = `badge ${q.cls}`;
-      accBadge.textContent = `الدقة: ± ${draftCoords.accuracy} متر (${q.label})`;
+      accBadge.textContent = tr('accBadge', { a: draftCoords.accuracy, q: q.label });
     }
 
     // نقطة زرقاء = موقعك الحالي حسب GPS، والدائرة حولها = هامش الخطأ.
@@ -1430,7 +1882,7 @@
       if (!myLocationMarker) {
         myLocationMarker = L.circleMarker(ll, { radius: 8, color: '#ffffff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).addTo(saveMap);
         myLocationCircle = L.circle(ll, { radius: pos.accuracy || 50, color: '#2563eb', weight: 1, fillOpacity: 0.12 }).addTo(saveMap);
-        myLocationMarker.bindPopup('📍 موقعك الحالي (GPS)');
+        myLocationMarker.bindPopup(tr('yourLocation'));
       } else {
         myLocationMarker.setLatLng(ll);
         myLocationCircle.setLatLng(ll);
@@ -1441,7 +1893,7 @@
     async function detectSaveGPS() {
       const box = document.getElementById('gpsStatusBox');
       box.className = 'alert-box alert-info';
-      box.textContent = '🛰️ جاري تحديد موقعك عبر GPS — نلتقط عدة قراءات ونحتفظ بأدقها...';
+      box.textContent = tr('gpsLocating2');
 
       try {
         const pos = await getBestGPS((best, fixes) => {
@@ -1449,7 +1901,7 @@
           initSaveMap(best.lat, best.lng);
           updateMyLocationDot(best);
           updateAccuracyBadge();
-          box.textContent = `🛰️ جاري تحسين الدقة... قراءة ${fixes} — أفضل دقة حتى الآن ± ${best.accuracy} متر.`;
+          box.textContent = tr('gpsImproving', { n: fixes, a: best.accuracy });
         });
         draftCoords = pos;
         initSaveMap(pos.lat, pos.lng);
@@ -1458,18 +1910,18 @@
 
         if (pos.accuracy >= 500) {
           box.className = 'alert-box alert-danger';
-          box.textContent = `⚠️ الدقة ± ${pos.accuracy} متر — دي دقة "الموقع التقريبي" مش GPS دقيق. المتصفح واخد إذن موقع تقريبي بس، فمكانه ممكن يبعد كيلومترات عن مكانك الحقيقي. الحل: إعدادات الموبايل ← التطبيقات ← Chrome (المتصفح اللي بتفتح منه التطبيق) ← الأذونات ← الموقع ← فعّل "استخدام الموقع الدقيق" (Use precise location)، وتأكد إن الموقع شغال في الموبايل. ولحد ما يتظبط، اسحب الدبوس لمكان العربية على الخريطة.`;
+          box.textContent = tr('gpsApprox', { a: pos.accuracy });
         } else if (pos.accuracy > 25) {
           box.className = 'alert-box alert-warning';
-          box.textContent = `⚠️ الدقة ضعيفة (± ${pos.accuracy} متر) — غالبًا أنت جوه مبنى (مول / جراج) والـ GPS لا يعمل بدقة هناك. اسحب الدبوس على الخريطة لمكان العربية بالظبط، واكتب الدور ورقم الموقف.`;
+          box.textContent = tr('gpsWeak', { a: pos.accuracy });
         } else {
           box.className = 'alert-box alert-info';
-          box.textContent = `✅ تم التقاط الإحداثيات (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}) بأفضل دقة متاحة.`;
+          box.textContent = tr('gpsOk', { lat: pos.lat.toFixed(5), lng: pos.lng.toFixed(5) });
         }
       } catch (err) {
         const accBadge = document.getElementById('gpsAccuracyBadge');
         accBadge.className = 'badge badge-red';
-        accBadge.textContent = 'GPS غير متاح';
+        accBadge.textContent = tr('gpsUnavailable');
         box.className = 'alert-box alert-danger';
         box.textContent = `⚠️ ${err.message}`;
       }
@@ -1509,7 +1961,7 @@
     }
 
     async function saveCarLocation() {
-      const placeName = document.getElementById('carPlaceName').value.trim() || 'موقع ركن السيارة';
+      const placeName = document.getElementById('carPlaceName').value.trim() || tr('saveDefaultPlace');
       const floor = document.getElementById('carFloorCustom').value.trim() || selectedFloor;
       const zone = document.getElementById('carZone').value.trim();
       const spot = document.getElementById('carSpot').value.trim();
@@ -1539,7 +1991,7 @@
         startParkingTimer(timerMins);
       }
 
-      showToast('✅ تم حفظ موقع سيارتك بنجاح!');
+      showToast(tr('savedOk'));
       switchView('home');
     }
 
@@ -1549,7 +2001,7 @@
     function openReturnCarView(customRecord = null) {
       const target = customRecord || currentCar;
       if (!target) {
-        showToast('⚠️ لا يوجد موقع محفوظ للسيارة بعد!');
+        showToast(tr('noCarYet'));
         return;
       }
 
@@ -1565,10 +2017,10 @@
         <div style="font-weight:800; font-size:1rem; margin-bottom:4px;">📍 ${escapeHtml(target.placeName)}</div>
         <div class="item-meta" style="margin-bottom:10px;">🕒 ${formatDateTime(target.timestamp)}</div>
         <div class="info-grid">
-          <div class="info-pill"><div class="info-pill-label">الدور</div><div class="info-pill-val">${escapeHtml(target.floor || 'غير محدد')}</div></div>
-          <div class="info-pill"><div class="info-pill-label">القطاع / الموقف</div><div class="info-pill-val">${escapeHtml([target.zone, target.spot ? 'موقف ' + target.spot : ''].filter(Boolean).join(' • ') || 'غير محدد')}</div></div>
+          <div class="info-pill"><div class="info-pill-label">${tr('floorLbl')}</div><div class="info-pill-val">${escapeHtml(target.floor || tr('notSet'))}</div></div>
+          <div class="info-pill"><div class="info-pill-label">${tr('zoneSpotLbl')}</div><div class="info-pill-val">${escapeHtml([target.zone, target.spot ? tr('spotWord', { n: target.spot }) : ''].filter(Boolean).join(' • ') || tr('notSet'))}</div></div>
         </div>
-        ${target.notes ? `<div class="info-pill" style="margin-bottom:10px;"><div class="info-pill-label">ملاحظات</div><div class="info-pill-val" style="font-weight:600;">${escapeHtml(target.notes)}</div></div>` : ''}
+        ${target.notes ? `<div class="info-pill" style="margin-bottom:10px;"><div class="info-pill-label">${tr('notesLbl')}</div><div class="info-pill-val" style="font-weight:600;">${escapeHtml(target.notes)}</div></div>` : ''}
         ${target.photo ? `<img src="${target.photo}" class="photo-preview" onclick="openPhotoModal(this.src)" alt="صورة الركن" />` : ''}
       `;
 
@@ -1578,7 +2030,7 @@
           if (returnMap) { returnMap.remove(); returnMap = null; }
           returnMap = L.map('returnMap').setView([target.lat, target.lng], 16);
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(returnMap);
-          returnCarMarker = L.marker([target.lat, target.lng]).addTo(returnMap).bindPopup('🚗 سيارتك هنا').openPopup();
+          returnCarMarker = L.marker([target.lat, target.lng]).addTo(returnMap).bindPopup(tr('carHere')).openPopup();
           returnUserMarker = null;
           returnLine = null;
         }
@@ -1598,7 +2050,7 @@
 
       if (!('geolocation' in navigator)) {
         alertEl.className = 'alert-box alert-danger';
-        alertEl.textContent = '⚠️ متصفحك لا يدعم GPS. يمكنك استخدام أزرار خرائط جوجل أو Waze بالأسفل.';
+        alertEl.textContent = tr('noGpsBrowser');
         alertEl.style.display = 'block';
         return;
       }
@@ -1660,7 +2112,7 @@
             if (!returnUserMarker) {
               returnUserMarker = L.circleMarker([uLat, uLng], {
                 radius: 8, color: '#ffffff', weight: 3, fillColor: '#2563eb', fillOpacity: 1
-              }).addTo(returnMap).bindPopup('أنت هنا');
+              }).addTo(returnMap).bindPopup(tr('youAreHere'));
             } else {
               returnUserMarker.setLatLng([uLat, uLng]);
             }
@@ -1676,8 +2128,8 @@
         (err) => {
           alertEl.className = 'alert-box alert-warning';
           alertEl.textContent = err.code === 1
-            ? '⚠️ تم رفض إذن الموقع. فعّل إذن الموقع لحساب المسافة، أو افتح Google Maps مباشرة.'
-            : '⚠️ تعذر تحديث موقعك الحالي. يمكنك فتح الملاحة عبر Google Maps أو Waze.';
+            ? tr('gpsDeniedReturn')
+            : tr('gpsFailReturn');
           alertEl.style.display = 'block';
           distEl.textContent = '--';
           walkEl.textContent = '--';
@@ -1709,7 +2161,9 @@
     }
 
     function arabicDirectionName(deg) {
-      const names = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+      const names = currentLang === 'en'
+        ? ['North', 'North-East', 'East', 'South-East', 'South', 'South-West', 'West', 'North-West']
+        : ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
       return names[Math.round(deg / 45) % 8];
     }
 
@@ -1743,7 +2197,7 @@
 
     function renderCompass() {
       const distBadge = document.getElementById('compassDistBadge');
-      if (distBadge && compassLastDist != null) distBadge.textContent = 'المسافة: ' + formatDistance(compassLastDist);
+      if (distBadge && compassLastDist != null) distBadge.textContent = tr('distPrefix') + formatDistance(compassLastDist);
       const needle = document.getElementById('compassNeedle');
       const marker = document.getElementById('dirCarMarker');
       const dirEl = document.getElementById('compassDirText');
@@ -1761,26 +2215,26 @@
       }
       if (dirEl) {
         if (compassLastDist != null && compassLastDist < 10) {
-          dirEl.textContent = '🎉 وصلت! العربية قريبة منك';
+          dirEl.textContent = tr('arrived');
         } else if (heading == null) {
-          dirEl.textContent = 'اتجاه السيارة من الشمال: ' + arabicDirectionName(compassBearing);
+          dirEl.textContent = tr('dirFromNorth') + arabicDirectionName(compassBearing);
         } else {
-          dirEl.textContent = (useGps ? '🚶 سيارتك باتجاه مشيك: ' : 'سيارتك باتجاه: ') + arabicDirectionName(compassBearing);
+          dirEl.textContent = (useGps ? tr('dirWalking') : tr('dirIs')) + arabicDirectionName(compassBearing);
         }
       }
       if (accEl) {
-        let t = compassLastAcc == null
-          ? 'دقة الموقع: --'
-          : 'دقة الموقع: ±' + Math.round(compassLastAcc) + ' م (متوسط آخر ' + posBuffer.length + ' قراءات)';
-        if (compassLastAcc != null && compassLastAcc > 50) t += ' — ضعيفة جداً، السهم متوقف لحد ما الدقة تتحسن';
-        else if (compassLastAcc != null && compassLastAcc > 25) t += ' — ضعيفة، السهم ممكن يتحرك';
+        let accText = compassLastAcc == null
+          ? tr('accNone')
+          : tr('accLine', { a: Math.round(compassLastAcc), n: posBuffer.length });
+        if (compassLastAcc != null && compassLastAcc > 50) accText += tr('accVeryPoor');
+        else if (compassLastAcc != null && compassLastAcc > 25) accText += tr('accPoor');
         // Magnetometer unstable? suggest figure-8 calibration
         if (headingSamples.length >= 4) {
           const mean = circularMeanDeg(headingSamples);
           const spread = Math.max(...headingSamples.map((h) => Math.abs(angDiff(h, mean))));
-          if (spread > 35) t += ' • 💡 حرّك موبايلك على شكل رقم 8 لمعايرة الاتجاه';
+          if (spread > 35) accText += tr('calibrateHint');
         }
-        accEl.textContent = t;
+        accEl.textContent = accText;
       }
     }
 
@@ -1805,27 +2259,27 @@
       const status = document.getElementById('compassStatus');
       if (compassActive) {
         stopCompass();
-        if (btn) btn.textContent = '🔄 تفعيل السهم';
-        if (status) status.textContent = 'السهم متوقف.';
+        if (btn) btn.textContent = tr('arrowActivate');
+        if (status) status.textContent = tr('arrowOff');
         return;
       }
       if (typeof DeviceOrientationEvent === 'undefined') {
-        if (status) status.textContent = '⚠️ جهازك أو متصفحك لا يدعم مستشعر الاتجاه، لكن المسافة واتجاه السيارة فوق شغالين بالـ GPS.';
+        if (status) status.textContent = tr('noSensor');
         return;
       }
       try {
         if (typeof DeviceOrientationEvent.requestPermission === 'function') {
           const res = await DeviceOrientationEvent.requestPermission();
           if (res !== 'granted') {
-            if (status) status.textContent = '⚠️ تم رفض إذن مستشعر الاتجاه.';
+            if (status) status.textContent = tr('sensorDenied');
             return;
           }
         }
       } catch (e) { /* continue without permission prompt */ }
       window.addEventListener('deviceorientation', onCompassOrientation, true);
       compassActive = true;
-      if (btn) btn.textContent = '⏸️ إيقاف السهم';
-      if (status) status.textContent = 'السهم شغال — لفّ بموبايلك وهيفضل مشاور على العربية.';
+      if (btn) btn.textContent = tr('arrowPause');
+      if (status) status.textContent = tr('arrowOn');
       renderCompass();
     }
 
@@ -1842,7 +2296,7 @@
       window.addEventListener('deviceorientation', onCompassOrientation, true);
       compassActive = true;
       const status = document.getElementById('compassStatus');
-      if (status) status.textContent = 'السهم شغال — لفّ بموبايلك وهيفضل مشاور على العربية.';
+      if (status) status.textContent = tr('arrowOn');
       renderCompass();
     }
 
@@ -1860,7 +2314,7 @@
         list.innerHTML = `
           <div class="empty-state">
             <div class="empty-state-icon">⭐</div>
-            <div>لا توجد أماكن مفضلة محفوظة بعد.</div>
+            <div>${tr('noFavEmpty')}</div>
           </div>
         `;
         return;
@@ -1879,8 +2333,8 @@
           <div class="item-actions">
             <a href="${googleMapsLink(f.lat, f.lng, 'driving')}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">🗺️ Google Maps</a>
             <a href="${wazeLink(f.lat, f.lng)}" target="_blank" rel="noopener" class="btn btn-waze btn-sm">🧭 Waze</a>
-            <button class="btn btn-outline btn-sm" onclick="openFavoriteModal('${f.id}')">✏️ تعديل</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteFavorite('${f.id}')">🗑️ حذف</button>
+            <button class="btn btn-outline btn-sm" onclick="openFavoriteModal('${f.id}')">${tr('editBtn')}</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteFavorite('${f.id}')">${tr('deleteBtn')}</button>
           </div>
         </div>
       `).join('');
@@ -1895,7 +2349,7 @@
       document.getElementById('favoriteModal').classList.add('show');
       const existing = editId ? favoriteItems.find(x => x.id === editId) : null;
 
-      document.getElementById('favModalTitle').textContent = existing ? '✏️ تعديل مكان مفضل' : '➕ إضافة مكان مفضل';
+      document.getElementById('favModalTitle').textContent = existing ? tr('favModalEdit') : tr('favModalAdd');
       document.getElementById('favEditId').value = existing ? existing.id : '';
       document.getElementById('favIcon').value = existing ? (existing.icon || '⭐') : '🏠';
       document.getElementById('favName').value = existing ? existing.name : '';
@@ -1947,7 +2401,7 @@
         document.getElementById('favLat').value = pos.lat.toFixed(6);
         document.getElementById('favLng').value = pos.lng.toFixed(6);
         initFavMap(pos.lat, pos.lng);
-        if (!silent) showToast('✅ تم تحديد موقعك الحالي');
+        if (!silent) showToast(tr('toastLocated'));
       } catch (err) {
         if (!silent) showToast('⚠️ ' + err.message);
       }
@@ -1962,8 +2416,8 @@
       const lat = parseFloat(document.getElementById('favLat').value);
       const lng = parseFloat(document.getElementById('favLng').value);
 
-      if (!name) { showToast('⚠️ يرجى إدخال اسم المكان'); return; }
-      if (isNaN(lat) || isNaN(lng)) { showToast('⚠️ يرجى تحديد إحداثيات صحيحة'); return; }
+      if (!name) { showToast(tr('toastNameNeeded')); return; }
+      if (isNaN(lat) || isNaN(lng)) { showToast(tr('toastCoordsNeeded')); return; }
 
       const item = { id, icon, name, address, notes, lat, lng, updatedAt: Date.now() };
       await dbPut('favorites', item);
@@ -1974,15 +2428,15 @@
 
       closeFavoriteModal();
       renderFavorites();
-      showToast('✅ تم حفظ المكان في المفضلة');
+      showToast(tr('toastFavSaved'));
     }
 
     async function deleteFavorite(id) {
-      if (!confirm('هل تريد حذف هذا المكان من المفضلة؟')) return;
+      if (!confirm(tr('confirmDelFav'))) return;
       await dbDelete('favorites', id);
       favoriteItems = favoriteItems.filter(x => x.id !== id);
       renderFavorites();
-      showToast('🗑️ تم حذف المكان');
+      showToast(tr('toastFavDeleted'));
     }
 
     /* =========================================================
@@ -2015,7 +2469,7 @@
         list.innerHTML = `
           <div class="empty-state">
             <div class="empty-state-icon">🕒</div>
-            <div>لا توجد سجلات مطابقة.</div>
+            <div>${tr('noMatchHist')}</div>
           </div>
         `;
         return;
@@ -2023,20 +2477,20 @@
 
       list.innerHTML = filtered.map(h => `
         <div class="item-card">
-          <div class="item-title">📍 ${escapeHtml(h.placeName || 'موقع ركن')}</div>
+          <div class="item-title">📍 ${escapeHtml(h.placeName || tr('histParkDefault'))}</div>
           <div class="item-meta">🕒 ${formatDateTime(h.timestamp)}</div>
           <div class="item-meta">
-            ${h.floor ? `الدور: <strong>${escapeHtml(h.floor)}</strong> • ` : ''}
-            ${h.zone ? `القطاع: <strong>${escapeHtml(h.zone)}</strong> • ` : ''}
-            ${h.spot ? `الموقف: <strong>${escapeHtml(h.spot)}</strong>` : ''}
+            ${h.floor ? `${tr('floorLabelHist')} <strong>${escapeHtml(floorName(h.floor))}</strong> • ` : ''}
+            ${h.zone ? `${tr('zoneLabelHist')} <strong>${escapeHtml(h.zone)}</strong> • ` : ''}
+            ${h.spot ? `${tr('spotLabelHist')} <strong>${escapeHtml(h.spot)}</strong>` : ''}
           </div>
           ${h.notes ? `<div class="item-meta">📝 ${escapeHtml(h.notes)}</div>` : ''}
           <div class="item-meta">🌐 ${Number(h.lat).toFixed(5)}, ${Number(h.lng).toFixed(5)}</div>
           ${h.photo ? `<img src="${h.photo}" class="photo-preview" style="max-height:140px; margin-top:8px;" onclick="openPhotoModal(this.src)" alt="صورة" />` : ''}
           <div class="item-actions">
-            <button class="btn btn-primary btn-sm" onclick="reopenHistoryItem('${h.id}')">🧭 عرض على الخريطة</button>
-            <a href="${googleMapsLink(h.lat, h.lng, 'walking')}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ خرائط جوجل</a>
-            <button class="btn btn-danger btn-sm" onclick="deleteHistoryItem('${h.id}')">🗑️ حذف</button>
+            <button class="btn btn-primary btn-sm" onclick="reopenHistoryItem('${h.id}')">${tr('viewOnMap')}</button>
+            <a href="${googleMapsLink(h.lat, h.lng, 'walking')}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">${tr('gmapsBtn')}</a>
+            <button class="btn btn-danger btn-sm" onclick="deleteHistoryItem('${h.id}')">${tr('deleteBtn')}</button>
           </div>
         </div>
       `).join('');
@@ -2048,20 +2502,20 @@
     }
 
     async function deleteHistoryItem(id) {
-      if (!confirm('هل تريد حذف هذا السجل؟')) return;
+      if (!confirm(tr('confirmDelHist'))) return;
       await dbDelete('history', id);
       historyItems = historyItems.filter(x => x.id !== id);
       renderHistory();
-      showToast('🗑️ تم حذف السجل');
+      showToast(tr('toastHistDeleted'));
     }
 
     async function clearAllHistory() {
       if (!historyItems.length) return;
-      if (!confirm('هل أنت متأكد من مسح سجل المواقف بالكامل؟')) return;
+      if (!confirm(tr('confirmClearHist'))) return;
       await dbClear('history');
       historyItems = [];
       renderHistory();
-      showToast('🗑️ تم مسح السجل بالكامل');
+      showToast(tr('toastHistCleared'));
     }
 
     /* =========================================================
@@ -2080,7 +2534,7 @@
       localStorage.removeItem('mcl_timer_end');
       clearInterval(timerInterval);
       document.getElementById('activeTimerBanner').style.display = 'none';
-      showToast('تم إلغاء مؤقت التذكير');
+      showToast(tr('toastTimerCancelled'));
     }
 
     function runTimerTicker() {
@@ -2099,9 +2553,9 @@
           clearInterval(timerInterval);
           localStorage.removeItem('mcl_timer_end');
           banner.style.display = 'none';
-          showToast('⏰ انتهى وقت التذكير الخاص بموقف سيارتك!');
+          showToast(tr('toastTimerDone'));
           if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification('أين سيارتي؟', { body: 'انتهى وقت التذكير المحدد لركن سيارتك.' });
+            new Notification(tr('timerNotifTitle'), { body: tr('timerNotifBody') });
           }
           return;
         }
@@ -2150,7 +2604,7 @@
       a.download = `my-car-location-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('⬇️ تم تنزيل النسخة الاحتياطية بنجاح');
+      showToast(tr('toastBackupOk'));
     }
 
     function importBackup(e) {
@@ -2160,7 +2614,7 @@
       reader.onload = async (ev) => {
         try {
           const data = JSON.parse(ev.target.result);
-          if (data.app !== 'MyCarLocation') throw new Error('ملف غير صالح');
+          if (data.app !== 'MyCarLocation') throw new Error(tr('invalidFile'));
 
           if (data.currentCar) {
             currentCar = data.currentCar;
@@ -2175,9 +2629,9 @@
 
           await loadAllData();
           renderHome();
-          showToast('✅ تم استيراد النسخة الاحتياطية بنجاح!');
+          showToast(tr('toastImportOk'));
         } catch {
-          showToast('⚠️ تعذر قراءة ملف النسخة الاحتياطية.');
+          showToast(tr('toastImportFail'));
         }
       };
       reader.readAsText(file);
@@ -2198,12 +2652,12 @@
         deferredInstallPrompt.prompt();
         const choice = await deferredInstallPrompt.userChoice;
         if (choice.outcome === 'accepted') {
-          showToast('🎉 جاري تثبيت تطبيق أين سيارتي؟');
+          showToast(tr('toastInstalling'));
           document.getElementById('installHeaderBtn').style.display = 'none';
         }
         deferredInstallPrompt = null;
       } else {
-        showToast('افتح قائمة المتصفح (⋮) في Chrome واضغط «إضافة إلى الشاشة الرئيسية»');
+        showToast(tr('toastInstallHint'));
       }
     }
 
@@ -2236,10 +2690,12 @@
 
     (async function boot() {
       applyTheme(localStorage.getItem('mcl_theme') || 'light');
+      applyLang(currentLang);
       updateOnlineStatus();
       await initDB();
       await loadAllData();
       renderHome();
+      appBooted = true;
       runTimerTicker();
       checkSmartArrivalHint();
     })();
