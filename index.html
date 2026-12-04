@@ -1001,9 +1001,13 @@
       <div class="form-group">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <label class="form-label" style="margin:0;" data-i18n="favMapLbl">الموقع على الخريطة</label>
-          <button type="button" class="btn btn-outline btn-sm" data-i18n="favMyLoc" onclick="detectFavGPS()">🛰️ موقعي الحالي</button>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" data-i18n="favMyLoc" onclick="detectFavGPS()">🛰️ موقعي الحالي</button>
+            <button type="button" class="btn btn-outline btn-sm" data-i18n="favImproveGps" onclick="improveFavGPS()">🔄 تحديث GPS</button>
+          </div>
         </div>
         <div id="favMap" class="map-box" style="height:190px;"></div>
+        <div id="favGpsStatus" class="item-meta" style="margin-top:6px;"></div>
         <div class="form-row-2" style="margin-top:8px;">
           <input type="number" step="any" id="favLat" class="form-control" data-i18n-ph="favLatPh" placeholder="خط العرض (Lat)" />
           <input type="number" step="any" id="favLng" class="form-control" data-i18n-ph="favLngPh" placeholder="خط الطول (Lng)" />
@@ -1156,6 +1160,7 @@
         favAddrPh: "e.g. Heliopolis, Cairo",
         favMapLbl: "Location on the map",
         favMyLoc: "🛰️ My current location",
+        favImproveGps: "🔄 Refresh GPS",
         favLatPh: "Latitude (Lat)",
         favLngPh: "Longitude (Lng)",
         favNotesLbl: "Extra notes",
@@ -1376,6 +1381,7 @@
         favAddrPh: "مثال: مصر الجديدة، القاهرة",
         favMapLbl: "الموقع على الخريطة",
         favMyLoc: "🛰️ موقعي الحالي",
+        favImproveGps: "🔄 تحديث GPS",
         favLatPh: "خط العرض (Lat)",
         favLngPh: "خط الطول (Lng)",
         favNotesLbl: "ملاحظات إضافية",
@@ -1595,7 +1601,7 @@
     /* =========================================================
        2. App State & Utilities
        ========================================================= */
-    const APP_VERSION = 'v17';
+    const APP_VERSION = 'v18';
     let currentCar = null;
     let historyItems = [];
     let favoriteItems = [];
@@ -2727,6 +2733,7 @@
       const existing = editId ? favoriteItems.find(x => x.id === editId) : null;
 
       document.getElementById('favModalTitle').textContent = existing ? tr('favModalEdit') : tr('favModalAdd');
+      document.getElementById('favGpsStatus').textContent = '';
       document.getElementById('favEditId').value = existing ? existing.id : '';
       document.getElementById('favIcon').value = existing ? (existing.icon || '⭐') : '🏠';
       document.getElementById('favName').value = existing ? existing.name : '';
@@ -2781,6 +2788,38 @@
         if (!silent) showToast(tr('toastLocated'));
       } catch (err) {
         if (!silent) showToast('⚠️ ' + err.message);
+      }
+    }
+
+    function setFavCoords(lat, lng) {
+      document.getElementById('favLat').value = lat.toFixed(6);
+      document.getElementById('favLng').value = lng.toFixed(6);
+      if (favMap && favMarker) {
+        favMarker.setLatLng([lat, lng]);
+        favMap.setView([lat, lng], 16);
+      } else {
+        initFavMap(lat, lng);
+      }
+    }
+
+    async function improveFavGPS() {
+      const status = document.getElementById('favGpsStatus');
+      status.textContent = tr('gpsLocating2');
+      try {
+        const pos = await getBestGPS((best, fixes) => {
+          setFavCoords(best.lat, best.lng);
+          status.textContent = tr('gpsImproving', { n: fixes, a: best.accuracy });
+        });
+        setFavCoords(pos.lat, pos.lng);
+        if (pos.accuracy >= 500) {
+          status.textContent = tr('gpsApprox', { a: pos.accuracy });
+        } else if (pos.accuracy > 25) {
+          status.textContent = tr('gpsWeak', { a: pos.accuracy });
+        } else {
+          status.textContent = tr('gpsOk', { lat: pos.lat.toFixed(5), lng: pos.lng.toFixed(5) });
+        }
+      } catch (err) {
+        status.textContent = '⚠️ ' + err.message;
       }
     }
 
