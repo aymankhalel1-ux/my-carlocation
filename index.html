@@ -933,6 +933,7 @@
             <div><span data-i18n="aboutDeveloper">المطوّر:</span> Ayman Khalil</div>
             <div style="margin-top:6px;"><span data-i18n="aboutTel">تليفون:</span> <a href="tel:+201154359994">+20 115 435 9994</a> • <a href="tel:+201030260626">+20 103 026 0626</a></div>
             <div style="margin-top:6px;"><span data-i18n="aboutEmail">إيميل:</span> <a href="mailto:aymankhalel@hotmail.com">aymankhalel@hotmail.com</a><br><a href="mailto:aymankhalel1@gmail.com">aymankhalel1@gmail.com</a></div>
+            <div style="margin-top:6px;"><span data-i18n="aboutVersion">الإصدار:</span> <span id="appVersionText">…</span></div>
           </div>
         </div>
       </div>
@@ -1130,6 +1131,7 @@
         aboutDeveloper: "Developer:",
         aboutTel: "Tel:",
         aboutEmail: "Email:",
+        aboutVersion: "Version:",
         navHome: "Home",
         navFav: "Favorites",
         navHist: "History",
@@ -1349,6 +1351,7 @@
         aboutDeveloper: "المطوّر:",
         aboutTel: "تليفون:",
         aboutEmail: "إيميل:",
+        aboutVersion: "الإصدار:",
         navHome: "الرئيسية",
         navFav: "المفضلة",
         navHist: "السجل",
@@ -1592,6 +1595,7 @@
     /* =========================================================
        2. App State & Utilities
        ========================================================= */
+    const APP_VERSION = 'v17';
     let currentCar = null;
     let historyItems = [];
     let favoriteItems = [];
@@ -3111,6 +3115,8 @@
       await initDB();
       await loadAllData();
       renderHome();
+      const verEl = document.getElementById('appVersionText');
+      if (verEl) verEl.textContent = APP_VERSION;
       appBooted = true;
       runTimerTicker();
       checkSmartArrivalHint();
