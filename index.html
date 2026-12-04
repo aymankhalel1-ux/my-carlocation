@@ -1240,6 +1240,10 @@
         toastCopyFailed: "⚠️ Couldn't copy the link",
         toastCoordsCopied: "📋 Coordinates copied",
         copyCoordsBtn: "📋 Copy coordinates",
+        clearCurrentBtn: "🗑️ Clear current parking",
+        confirmClearCurrent: "Delete the current parking spot? You can save a new one anytime.",
+        toastCurrentCleared: "🗑️ Current parking cleared",
+        myLocationBtn: "📍 My current location",
         mapLayerSat: "🛰️ Satellite",
         mapLayerMap: "🗺️ Map",
         routeLine: "🚶 Walking route: {d} • {t}",
@@ -1455,6 +1459,10 @@
         toastCopyFailed: "⚠️ تعذر نسخ الرابط",
         toastCoordsCopied: "📋 تم نسخ الإحداثيات",
         copyCoordsBtn: "📋 نسخ الإحداثيات",
+        clearCurrentBtn: "🗑️ مسح الركنة الحالية",
+        confirmClearCurrent: "تحذف الركنة الحالية؟ تقدر تحفظ ركنة جديدة في أي وقت.",
+        toastCurrentCleared: "🗑️ تم مسح الركنة الحالية",
+        myLocationBtn: "📍 موقعي الحالي",
         mapLayerSat: "🛰️ قمر صناعي",
         mapLayerMap: "🗺️ خريطة",
         routeLine: "🚶 مسار المشي: {d} • {t}",
@@ -2016,10 +2024,15 @@
         clearInterval(parkedSinceInterval);
         parkedSinceInterval = null;
         container.innerHTML = `
-          <div class="alert-box alert-warning" style="margin-bottom:0;">
+          <div class="alert-box alert-warning" style="margin-bottom:10px;">
             ${tr('noSaved')}
           </div>
+          <div id="homeMiniMap" class="map-box" style="height:170px; margin-bottom:10px;"></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="centerHomeMapOnMe()">${tr('myLocationBtn')}</button>
+          </div>
         `;
+        setTimeout(() => centerHomeMapOnMe(true), 50);
       } else {
         const floorStr = floorName(currentCar.floor) || tr('notSet');
         const zoneStr = [currentCar.zone, currentCar.spot ? tr('spotWord', { n: currentCar.spot }) : ''].filter(Boolean).join(' • ') || tr('notSet');
@@ -2054,6 +2067,8 @@
             <a href="${googleMapsLink(currentCar.lat, currentCar.lng, 'walking')}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">${tr('gmapsBtn')}</a>
             <button class="btn btn-outline btn-sm" onclick="shareCurrentCar()">${tr('shareBtn')}</button>
             <button class="btn btn-outline btn-sm" onclick="copyCurrentCarCoords()">${tr('copyCoordsBtn')}</button>
+            <button class="btn btn-outline btn-sm" onclick="centerHomeMapOnMe()">${tr('myLocationBtn')}</button>
+            <button class="btn btn-danger btn-sm" onclick="clearCurrentCar()">${tr('clearCurrentBtn')}</button>
           </div>
         `;
 
@@ -2875,6 +2890,48 @@
       historyItems = [];
       renderHistory();
       showToast(tr('toastHistCleared'));
+    }
+
+    async function clearCurrentCar() {
+      if (!currentCar) return;
+      if (!confirm(tr('confirmClearCurrent'))) return;
+      await dbDelete('meta', 'currentCar');
+      currentCar = null;
+      // Stop any running parking timer quietly
+      localStorage.removeItem('mcl_timer_end');
+      clearInterval(timerInterval);
+      const banner = document.getElementById('activeTimerBanner');
+      if (banner) banner.style.display = 'none';
+      renderHome();
+      showToast(tr('toastCurrentCleared'));
+    }
+
+    async function centerHomeMapOnMe(auto) {
+      const mapEl = document.getElementById('homeMiniMap');
+      if (typeof L === 'undefined' || !mapEl) return;
+      let pos = null;
+      try {
+        pos = await getGPS({ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
+      } catch (e) {
+        if (!auto) showToast(tr('gpsLocateFail'));
+        if (!homeMiniMap) {
+          homeMiniMap = L.map('homeMiniMap', { zoomControl: false, attributionControl: false }).setView([30.0444, 31.2357], 12);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(homeMiniMap);
+          if (currentCar) L.marker([currentCar.lat, currentCar.lng], { icon: carIcon }).addTo(homeMiniMap);
+        }
+        return;
+      }
+      if (homeMiniMap) { homeMiniMap.remove(); homeMiniMap = null; }
+      homeMiniMap = L.map('homeMiniMap', { zoomControl: false, attributionControl: false });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(homeMiniMap);
+      L.circleMarker([pos.lat, pos.lng], { radius: 8, color: '#ffffff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).addTo(homeMiniMap);
+      if (pos.accuracy != null) L.circle([pos.lat, pos.lng], { radius: pos.accuracy, color: '#2563eb', weight: 1, fillOpacity: 0.08 }).addTo(homeMiniMap);
+      if (currentCar) {
+        L.marker([currentCar.lat, currentCar.lng], { icon: carIcon }).addTo(homeMiniMap);
+        homeMiniMap.fitBounds(L.latLngBounds([[pos.lat, pos.lng], [currentCar.lat, currentCar.lng]]).pad(0.15));
+      } else {
+        homeMiniMap.setView([pos.lat, pos.lng], 16);
+      }
     }
 
     /* =========================================================

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-car-location-test-v15';
+const CACHE_NAME = 'my-car-location-test-v16';
 const CORE_ASSETS = [
   './',
   './index.html',
