@@ -29,5 +29,21 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Save my car",
+      "short_name": "Save car",
+      "description": "Save your current parking spot",
+      "url": "./index.html#save",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Go to my car",
+      "short_name": "My car",
+      "description": "Navigate back to your parked car",
+      "url": "./index.html#return",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }

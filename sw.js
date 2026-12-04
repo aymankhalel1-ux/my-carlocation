@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-car-location-test-v12';
+const CACHE_NAME = 'my-car-location-test-v13';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -32,6 +32,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+
+  // Satellite (Esri) tiles are online-only — never cache them
+  if (url.hostname.includes('arcgisonline.com')) {
+    event.respondWith(fetch(req));
+    return;
+  }
 
   // Network-first for map tiles so maps stay fresh, fallback to cache if available
   if (url.hostname.includes('tile.openstreetmap.org')) {

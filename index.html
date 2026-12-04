@@ -313,6 +313,25 @@
     }
     .map-box.tall { height: 270px; }
 
+    /* Map / satellite layer toggle button (overlaid on the map corner) */
+    .map-layer-toggle {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 800;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+      cursor: pointer;
+    }
+    .map-layer-toggle:active { transform: scale(0.95); }
+
     /* Parking Info Grid */
     .info-grid {
       display: grid;
@@ -745,6 +764,11 @@
           </select>
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="carHourlyRate" data-i18n="rateLabel">💰 سعر الساعة (اختياري — لحساب تكلفة الركن)</label>
+          <input type="number" id="carHourlyRate" class="form-control" min="0" step="any" inputmode="decimal" data-i18n-ph="ratePh" placeholder="مثال: 20" />
+        </div>
+
         <button class="btn btn-hero-save btn-block" data-i18n="saveBtn" onclick="saveCarLocation()">
           💾 حفظ موقع السيارة الآن
         </button>
@@ -773,6 +797,7 @@
         </div>
 
         <div id="returnMap" class="map-box tall"></div>
+        <div id="routeInfoLine" class="item-meta" style="margin-top:8px; text-align:center;"></div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
           <a id="gmapsWalkBtn" href="#" target="_blank" rel="noopener" class="btn btn-primary" data-i18n="walkBtn">
@@ -1194,7 +1219,21 @@
         deleteBtn: "🗑️ Delete",
         editBtn: "✏️ Edit",
         langEn: "English",
-        langAr: "العربية"
+        langAr: "العربية",
+        shareBtn: "🔗 Share car location",
+        shareTitle: "My car location",
+        shareText: "My car is parked here: {name}",
+        toastLinkCopied: "🔗 Link copied — send it to anyone",
+        toastCopyFailed: "⚠️ Couldn't copy the link",
+        toastCoordsCopied: "📋 Coordinates copied",
+        copyCoordsBtn: "📋 Copy coordinates",
+        mapLayerSat: "🛰️ Satellite",
+        mapLayerMap: "🗺️ Map",
+        routeLine: "🚶 Walking route: {d} • {t}",
+        parkedFor: "⏱️ Parked for {d}",
+        parkedCost: "≈ {c} EGP",
+        rateLabel: "💰 Hourly rate (optional — to estimate parking cost)",
+        ratePh: "e.g. 20"
       },
       ar: {
         pageTitle: "أين سيارتي؟ — My Car Location",
@@ -1391,7 +1430,21 @@
         deleteBtn: "🗑️ حذف",
         editBtn: "✏️ تعديل",
         langEn: "English",
-        langAr: "العربية"
+        langAr: "العربية",
+        shareBtn: "🔗 مشاركة موقع السيارة",
+        shareTitle: "موقع سيارتي",
+        shareText: "عربيتي راكنة هنا: {name}",
+        toastLinkCopied: "🔗 تم نسخ الرابط — ابعته لأي حد",
+        toastCopyFailed: "⚠️ تعذر نسخ الرابط",
+        toastCoordsCopied: "📋 تم نسخ الإحداثيات",
+        copyCoordsBtn: "📋 نسخ الإحداثيات",
+        mapLayerSat: "🛰️ قمر صناعي",
+        mapLayerMap: "🗺️ خريطة",
+        routeLine: "🚶 مسار المشي: {d} • {t}",
+        parkedFor: "⏱️ راكن من {d}",
+        parkedCost: "≈ {c} جنيه",
+        rateLabel: "💰 سعر الساعة (اختياري — لحساب تكلفة الركن)",
+        ratePh: "مثال: 20"
       }
     };
 
@@ -1436,6 +1489,7 @@
       if (langArBtn) langArBtn.classList.toggle('active', currentLang === 'ar');
       if (appBooted) {
         updateAccuracyBadge();
+        refreshLayerToggleButtons();
         renderCompass();
         renderHome();
         renderFavorites();
@@ -1684,6 +1738,217 @@
     }
 
     /* =========================================================
+       2b. Quick-win helpers: share, clipboard, address, route,
+           map layers, parked-since counter, arrival alert
+       ========================================================= */
+    // Map base layers (save + return maps)
+    const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const SAT_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+    const SAT_ATTRIBUTION = 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+    let saveLayers = null;    // { osm, sat, satOn, btn } for the save map
+    let returnLayers = null;  // same, for the return map
+    let returnTarget = null;  // record shown in the return view
+    let returnTargetId = null;
+    let routePolyline = null; // OSRM walking route line on the return map
+    let routeFromPos = null;  // user position the route was fetched from
+    let arrivalAlerted = false; // vibrate/beep fired once per arrival
+    let parkedSinceInterval = null;
+
+    // Clipboard with textarea fallback (used by share fallback + copy coords)
+    async function copyTextToClipboard(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+        throw new Error('no clipboard API');
+      } catch (e) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return !!ok;
+        } catch (e2) {
+          return false;
+        }
+      }
+    }
+
+    // (1) Share the car's Google Maps link via Web Share, else copy the link
+    async function shareCarLocation(lat, lng, placeName) {
+      const url = googleMapsLink(lat, lng, 'walking');
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: tr('shareTitle'), text: tr('shareText', { name: placeName }), url });
+        } catch (e) { /* user cancelled the share sheet — silent */ }
+        return;
+      }
+      const ok = await copyTextToClipboard(url);
+      showToast(ok ? tr('toastLinkCopied') : tr('toastCopyFailed'));
+    }
+
+    function shareCurrentCar() {
+      if (currentCar) shareCarLocation(currentCar.lat, currentCar.lng, displayPlaceName(currentCar.placeName, 'savedPlaceDefault'));
+    }
+
+    function shareReturnCar() {
+      if (returnTarget) shareCarLocation(returnTarget.lat, returnTarget.lng, displayPlaceName(returnTarget.placeName, 'savedPlaceDefault'));
+    }
+
+    // (8) Copy "lat, lon" to the clipboard
+    async function copyCoords(lat, lng) {
+      const ok = await copyTextToClipboard(`${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`);
+      showToast(ok ? tr('toastCoordsCopied') : tr('toastCopyFailed'));
+    }
+
+    function copyCurrentCarCoords() {
+      if (currentCar) copyCoords(currentCar.lat, currentCar.lng);
+    }
+
+    function copyReturnCarCoords() {
+      if (returnTarget) copyCoords(returnTarget.lat, returnTarget.lng);
+    }
+
+    // (2) Reverse-geocode once on save (Nominatim). Never blocks saving,
+    // never shows an error — offline/failure just leaves the address blank.
+    async function fetchStreetAddress(lat, lng, recordId) {
+      try {
+        if (!navigator.onLine) return;
+        const lang = currentLang === 'ar' ? 'ar' : 'en';
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${lang}`;
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!res.ok) return;
+        const data = await res.json();
+        const a = data.address || {};
+        const parts = [a.road, a.suburb || a.neighbourhood || a.quarter, a.city || a.town || a.village || a.county].filter(Boolean);
+        const address = parts.join(', ') || data.display_name || '';
+        if (!address) return;
+
+        const hist = historyItems.find(x => x.id === recordId);
+        if (hist) { hist.address = address; await dbPut('history', hist); }
+        if (currentCar && currentCar.id === recordId) {
+          currentCar.address = address;
+          await dbPut('meta', { key: 'currentCar', value: currentCar });
+        }
+        // If the return view is showing this same record, fill its address line
+        if (returnTargetId === recordId) {
+          const line = document.getElementById('returnAddressLine');
+          if (line) { line.textContent = '📍 ' + address; line.style.display = ''; }
+        }
+        if (document.getElementById('view-home').classList.contains('active')) renderHome();
+      } catch (e) { /* silent — address stays blank */ }
+    }
+
+    // (3) Map / satellite layer toggle (Esri World Imagery, online-only)
+    function createLayerToggleBtn(satOn, onToggle) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-layer-toggle';
+      btn.textContent = satOn ? tr('mapLayerMap') : tr('mapLayerSat');
+      btn.addEventListener('click', (e) => { e.stopPropagation(); onToggle(btn); });
+      return btn;
+    }
+
+    function toggleBaseLayer(map, layers, btn) {
+      if (!map || !layers) return;
+      layers.satOn = !layers.satOn;
+      if (layers.satOn) { map.removeLayer(layers.osm); layers.sat.addTo(map); }
+      else { map.removeLayer(layers.sat); layers.osm.addTo(map); }
+      btn.textContent = layers.satOn ? tr('mapLayerMap') : tr('mapLayerSat');
+    }
+
+    function refreshLayerToggleButtons() {
+      if (saveLayers && saveLayers.btn) saveLayers.btn.textContent = saveLayers.satOn ? tr('mapLayerMap') : tr('mapLayerSat');
+      if (returnLayers && returnLayers.btn) returnLayers.btn.textContent = returnLayers.satOn ? tr('mapLayerMap') : tr('mapLayerSat');
+    }
+
+    // (4) Walking route from OSRM demo server, drawn on the return map.
+    // Silent on failure/offline — the straight dashed line still works.
+    async function fetchWalkingRoute(fromLat, fromLng, target) {
+      try {
+        if (!navigator.onLine) return;
+        if (!returnMap || typeof L === 'undefined') return;
+        if (!document.getElementById('view-return').classList.contains('active')) return;
+        const url = `https://router.project-osrm.org/route/v1/foot/${fromLng},${fromLat};${target.lng},${target.lat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+        const route = data.routes && data.routes[0];
+        if (!route || !route.geometry || !route.geometry.coordinates) return;
+        const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+        if (!returnMap || typeof L === 'undefined') return;
+        if (routePolyline) returnMap.removeLayer(routePolyline);
+        routePolyline = L.polyline(coords, { color: '#0ea5e9', weight: 5 }).addTo(returnMap);
+        const infoEl = document.getElementById('routeInfoLine');
+        if (infoEl) infoEl.textContent = tr('routeLine', { d: formatDistance(route.distance), t: formatWalkTime(route.distance) });
+        routeFromPos = { lat: fromLat, lng: fromLng };
+      } catch (e) { /* silent */ }
+    }
+
+    // (5) "Parked since" live counter (+ optional running cost)
+    function formatParkedDuration(ms) {
+      const mins = Math.floor(ms / 60000);
+      if (mins < 60) return currentLang === 'en' ? `${mins} min` : `${mins} دقيقة`;
+      const h = Math.floor(mins / 60), m = mins % 60;
+      return currentLang === 'en' ? `${h}h ${m}m` : `${h} س ${m} د`;
+    }
+
+    function updateParkedSince() {
+      const el = document.getElementById('parkedSinceText');
+      if (!el || !currentCar) return;
+      el.textContent = tr('parkedFor', { d: formatParkedDuration(Date.now() - currentCar.timestamp) });
+      const costEl = document.getElementById('parkedCostText');
+      if (costEl) {
+        if (currentCar.hourlyRate) {
+          const cost = currentCar.hourlyRate * (Date.now() - currentCar.timestamp) / 3600000;
+          costEl.textContent = tr('parkedCost', { c: String(Math.round(cost * 100) / 100) });
+        } else {
+          costEl.textContent = '';
+        }
+      }
+    }
+
+    function startParkedSinceTicker() {
+      clearInterval(parkedSinceInterval);
+      parkedSinceInterval = null;
+      if (!currentCar) return;
+      updateParkedSince();
+      parkedSinceInterval = setInterval(updateParkedSince, 30000);
+    }
+
+    // (7) Vibrate + short beep when the "arrived" state triggers (best-effort)
+    function playArrivalAlert() {
+      try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) {}
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        const startBeep = () => {
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 880;
+            gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.55);
+          } catch (e) { /* silent */ }
+        };
+        if (ctx.resume) ctx.resume().then(startBeep).catch(startBeep);
+        else startBeep();
+      } catch (e) { /* silent */ }
+    }
+
+    /* =========================================================
        3. Navigation & Theme
        ========================================================= */
     function switchView(name) {
@@ -1731,6 +1996,8 @@
 
       if (!currentCar) {
         distBadge.style.display = 'none';
+        clearInterval(parkedSinceInterval);
+        parkedSinceInterval = null;
         container.innerHTML = `
           <div class="alert-box alert-warning" style="margin-bottom:0;">
             ${tr('noSaved')}
@@ -1746,6 +2013,11 @@
           </div>
           <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">
             🕒 ${formatDateTime(currentCar.timestamp)}
+          </div>
+          ${currentCar.address ? `<div class="item-meta" style="margin-bottom:10px;">📍 ${escapeHtml(currentCar.address)}</div>` : ''}
+          <div class="timer-pill" style="margin-bottom:10px;">
+            <span id="parkedSinceText">--</span>
+            <span id="parkedCostText"></span>
           </div>
           <div id="homeMiniMap" class="map-box" style="height:170px; margin-bottom:10px;"></div>
           <div class="info-grid">
@@ -1763,8 +2035,13 @@
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" onclick="openReturnCarView()">${tr('navigateBtn')}</button>
             <a href="${googleMapsLink(currentCar.lat, currentCar.lng, 'walking')}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">${tr('gmapsBtn')}</a>
+            <button class="btn btn-outline btn-sm" onclick="shareCurrentCar()">${tr('shareBtn')}</button>
+            <button class="btn btn-outline btn-sm" onclick="copyCurrentCarCoords()">${tr('copyCoordsBtn')}</button>
           </div>
         `;
+
+        // Live "parked since" counter (+ running cost when an hourly rate was set)
+        startParkedSinceTicker();
 
         // Render mini map
         setTimeout(() => {
@@ -1829,6 +2106,7 @@
       document.getElementById('carSpot').value = '';
       document.getElementById('carNotes').value = '';
       document.getElementById('parkingTimerSelect').value = '0';
+      document.getElementById('carHourlyRate').value = '';
       selectedFloor = '';
       document.querySelectorAll('#floorChips .chip').forEach(c => c.classList.remove('active'));
       clearSelectedPhoto();
@@ -1858,7 +2136,13 @@
         return;
       }
       saveMap = L.map('saveMap').setView([lat, lng], 17);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(saveMap);
+      saveLayers = {
+        osm: L.tileLayer(OSM_TILE_URL, { maxZoom: 19 }).addTo(saveMap),
+        sat: L.tileLayer(SAT_TILE_URL, { maxZoom: 19, attribution: SAT_ATTRIBUTION }),
+        satOn: false
+      };
+      saveLayers.btn = createLayerToggleBtn(false, (btn) => toggleBaseLayer(saveMap, saveLayers, btn));
+      saveMap.getContainer().appendChild(saveLayers.btn);
       saveMarker = L.marker([lat, lng], { draggable: true, icon: carIcon }).addTo(saveMap);
 
       saveMarker.on('dragend', () => {
@@ -1992,6 +2276,7 @@
       const spot = document.getElementById('carSpot').value.trim();
       const notes = document.getElementById('carNotes').value.trim();
       const timerMins = parseInt(document.getElementById('parkingTimerSelect').value, 10) || 0;
+      const hourlyRate = parseFloat(document.getElementById('carHourlyRate').value) || null;
 
       const record = {
         id: 'park_' + Date.now(),
@@ -2004,6 +2289,8 @@
         lat: draftCoords.lat,
         lng: draftCoords.lng,
         accuracy: draftCoords.accuracy,
+        hourlyRate,
+        address: null,
         timestamp: Date.now()
       };
 
@@ -2018,6 +2305,8 @@
 
       showToast(tr('savedOk'));
       switchView('home');
+      // Street address (once, in the background — never blocks saving)
+      fetchStreetAddress(record.lat, record.lng, record.id);
     }
 
     /* =========================================================
@@ -2029,6 +2318,9 @@
         showToast(tr('noCarYet'));
         return;
       }
+      returnTarget = target;
+      returnTargetId = target.id;
+      arrivalAlerted = false;
 
       switchView('return');
 
@@ -2041,12 +2333,17 @@
       document.getElementById('returnDetailsContent').innerHTML = `
         <div style="font-weight:800; font-size:1rem; margin-bottom:4px;">📍 ${escapeHtml(displayPlaceName(target.placeName, 'savedPlaceDefault'))}</div>
         <div class="item-meta" style="margin-bottom:10px;">🕒 ${formatDateTime(target.timestamp)}</div>
+        ${target.address ? `<div class="item-meta" style="margin-bottom:10px;">📍 ${escapeHtml(target.address)}</div>` : `<div id="returnAddressLine" class="item-meta" style="margin-bottom:10px; display:none;"></div>`}
         <div class="info-grid">
           <div class="info-pill"><div class="info-pill-label">${tr('floorLbl')}</div><div class="info-pill-val">${escapeHtml(target.floor || tr('notSet'))}</div></div>
           <div class="info-pill"><div class="info-pill-label">${tr('zoneSpotLbl')}</div><div class="info-pill-val">${escapeHtml([target.zone, target.spot ? tr('spotWord', { n: target.spot }) : ''].filter(Boolean).join(' • ') || tr('notSet'))}</div></div>
         </div>
         ${target.notes ? `<div class="info-pill" style="margin-bottom:10px;"><div class="info-pill-label">${tr('notesLbl')}</div><div class="info-pill-val" style="font-weight:600;">${escapeHtml(target.notes)}</div></div>` : ''}
         ${target.photo ? `<img src="${target.photo}" class="photo-preview" onclick="openPhotoModal(this.src)" alt="صورة الركن" />` : ''}
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+          <button class="btn btn-outline btn-sm" onclick="shareReturnCar()">${tr('shareBtn')}</button>
+          <button class="btn btn-outline btn-sm" onclick="copyReturnCarCoords()">${tr('copyCoordsBtn')}</button>
+        </div>
       `;
 
       // Init map
@@ -2054,10 +2351,20 @@
         if (typeof L !== 'undefined') {
           if (returnMap) { returnMap.remove(); returnMap = null; }
           returnMap = L.map('returnMap').setView([target.lat, target.lng], 16);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(returnMap);
+          returnLayers = {
+            osm: L.tileLayer(OSM_TILE_URL, { maxZoom: 19 }).addTo(returnMap),
+            sat: L.tileLayer(SAT_TILE_URL, { maxZoom: 19, attribution: SAT_ATTRIBUTION }),
+            satOn: false
+          };
+          returnLayers.btn = createLayerToggleBtn(false, (btn) => toggleBaseLayer(returnMap, returnLayers, btn));
+          returnMap.getContainer().appendChild(returnLayers.btn);
           returnCarMarker = L.marker([target.lat, target.lng], { icon: carIcon }).addTo(returnMap).bindPopup(tr('carHere')).openPopup();
           returnUserMarker = null;
           returnLine = null;
+          routePolyline = null;
+          routeFromPos = null;
+          const routeInfoEl = document.getElementById('routeInfoLine');
+          if (routeInfoEl) routeInfoEl.textContent = '';
         }
         startReturnLocationTracking(target);
         autoStartCompass();
@@ -2072,6 +2379,8 @@
       distEl.textContent = '...';
       walkEl.textContent = '...';
       alertEl.style.display = 'none';
+      routePolyline = null;
+      routeFromPos = null;
 
       if (!('geolocation' in navigator)) {
         alertEl.className = 'alert-box alert-danger';
@@ -2091,6 +2400,7 @@
         distEl.textContent = formatDistance(dist0);
         walkEl.textContent = formatWalkTime(dist0);
         updateCompassTarget(best.lat, best.lng, target, dist0, best.accuracy);
+        fetchWalkingRoute(best.lat, best.lng, target);
       }).catch(() => {});
 
       returnWatchId = navigator.geolocation.watchPosition(
@@ -2131,6 +2441,10 @@
           distEl.textContent = formatDistance(dist);
           walkEl.textContent = formatWalkTime(dist);
           updateCompassTarget(uLat, uLng, target, dist, bestAcc);
+          // Re-fetch the walking route only after real movement (>100m)
+          if (routeFromPos && calcDistanceMeters(routeFromPos.lat, routeFromPos.lng, uLat, uLng) > 100) {
+            fetchWalkingRoute(uLat, uLng, target);
+          }
           alertEl.style.display = 'none';
 
           if (returnMap && typeof L !== 'undefined') {
@@ -2239,8 +2553,10 @@
         marker.style.top = (50 - 40 * Math.cos(rad)) + '%';
       }
       if (dirEl) {
+        if (compassLastDist != null && compassLastDist > 15) arrivalAlerted = false;
         if (compassLastDist != null && compassLastDist < 10) {
           dirEl.textContent = tr('arrived');
+          if (!arrivalAlerted) { arrivalAlerted = true; playArrivalAlert(); }
         } else if (heading == null) {
           dirEl.textContent = tr('dirFromNorth') + arabicDirectionName(compassBearing);
         } else {
@@ -2504,6 +2820,7 @@
         <div class="item-card">
           <div class="item-title">📍 ${escapeHtml(displayPlaceName(h.placeName, 'histParkDefault'))}</div>
           <div class="item-meta">🕒 ${formatDateTime(h.timestamp)}</div>
+          ${h.address ? `<div class="item-meta">📍 ${escapeHtml(h.address)}</div>` : ''}
           <div class="item-meta">
             ${h.floor ? `${tr('floorLabelHist')} <strong>${escapeHtml(floorName(h.floor))}</strong> • ` : ''}
             ${h.zone ? `${tr('zoneLabelHist')} <strong>${escapeHtml(h.zone)}</strong> • ` : ''}
@@ -2723,6 +3040,9 @@
       appBooted = true;
       runTimerTicker();
       checkSmartArrivalHint();
+      // PWA shortcuts (manifest "shortcuts"): open straight into save / return
+      if (location.hash === '#save') openSaveCarView();
+      else if (location.hash === '#return') openReturnCarView();
     })();
   </script>
 </body>
